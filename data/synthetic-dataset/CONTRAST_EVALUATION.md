@@ -57,7 +57,7 @@ Paddle may download model weights on the first run. The standalone OCR experimen
 
 ## Review upgrade results
 
-The original contrast pairs were rerun as regressions after adopting the published one-cent rounding rule. This rerun measures the updated rule on known cases. It is not a fresh holdout evaluation. The prototype extracted **18/18 fields** and agreed on **6/6 decisions, routes and payouts**, including all four formerly reserved cases. The one-cent estimate stays automatic and pays €1,550.01. In case 003, unresolved document identity scores 0.80 and the related amount remains provisional. After the reviewer identifies the earlier accident, the score falls to zero and the old amount drops out of the current checks and citations.
+Agreement was **5/6 before the fix and 6/6 on the same cases after it** for the joint decision, route and payout. This is a regression rerun on known cases. The prototype extracted **18/18 fields**. The one-cent estimate stays automatic and pays €1,550.01. In case 003, unresolved document identity scores 0.80 and the related amount remains provisional. After the reviewer identifies the earlier accident, the score falls to zero and the old amount drops out of the current checks and citations.
 
 The current run took **7.36 ms mean** and **10.26 ms p95** over 60 warmed runs on Windows with Python 3.12 and pypdf 7.3.1. All **27 tests passed**, including browser OCR confirmation and the matching, conflicting and unspecified damage-area examples. In the conflict case, the test reopened both the declared front-impact field and the rear-bumper repair passage.
 
@@ -76,4 +76,4 @@ Each run generates the same €4,200 estimate for case 002 as a digital PDF, a c
 | Clean scan | 3/3 | 3/3 | 0 / 0 | Human review, no payout |
 | Degraded scan | 0/3 | 3/3 | 3 / 0 | Human review, no payout |
 
-Neither scan passed unconfirmed date, amount, or currency to the arbiter. With either engine, both scans produced €3,700 automatic coverage after the simulated reviewer confirmed all three fields. The archive retained the original scan and preserved OCR passages in the pending snapshot. These three versions illustrate the review workflow and do not establish general OCR accuracy.
+The result was **3/3 fields on this degraded scan with PaddleOCR** and **0/3 with Windows OCR**. Neither scan passed unconfirmed date, amount, or currency to the arbiter. With either engine, both scans produced €3,700 automatic coverage after simulated confirmation. This demonstrates the workflow and payout outcome. Reviewer effort and accuracy remain unmeasured. The archive retained the original scan and preserved OCR passages in the pending snapshot.

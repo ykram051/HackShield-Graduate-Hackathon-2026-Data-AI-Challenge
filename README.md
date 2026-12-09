@@ -115,7 +115,7 @@ for case_id, snapshot_number in (("CLM-SYN-001", 1), ("CLM-SYN-002", 2)):
 
 Le devis initial doit afficher `1850 EUR` et le devis de remplacement `4200 EUR`. Pour les details sur les versions et le reexamen, voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md).
 
-Le [rapport PDF](output/pdf/vericlaim-results.pdf) presente les resultats des quatre dossiers, des deux reexamens et de la verification des citations.
+Le [rapport public de soumission](output/pdf/vericlaim-results.pdf) presente l'equipe, l'architecture, les donnees, les regles de decision, les resultats, les couts, les limites et le parcours de revue. Les coordonnees personnelles restent hors du fork public.
 
 ### Reexamen interactif
 
@@ -126,6 +126,20 @@ Pour essayer le parcours dans un navigateur, demarrer le serveur local puis ouvr
 ```
 
 Les historiques et notes de revue sont ecrits dans `data/raw/vericlaim-review/`. Pour un devis scanne, le gestionnaire compare les champs OCR avec la page archivee, puis les confirme ou les corrige avant de relancer la decision. Voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md) pour les actions CLI, les PDF et le format des citations. Voir le [rapport d'evaluation](data/synthetic-dataset/CONTRAST_EVALUATION.md) pour les contrastes, les essais OCR et leurs commandes.
+
+### Parcours evaluateur depuis un etat vierge
+
+L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.
+
+```powershell
+$review = "data/raw/evaluator-002-$([guid]::NewGuid().ToString('N'))"
+.\.venv\Scripts\python.exe -m vericlaim.review --output $review --ocr-engine windows serve
+```
+
+1. Ouvrir [le dossier 002](http://127.0.0.1:8765/?case=CLM-SYN-002). Le premier instantane demande un devis et ne propose aucun paiement.
+2. Televerser le [devis scanne degrade](data/synthetic-dataset/uploads/repair-estimate-002-degraded.pdf). Le deuxieme instantane reste en revue, sans paiement.
+3. Comparer les champs a la page archivee. Confirmer ou saisir la date `2026-11-21`, le montant `4200` et la devise `EUR`. Selectionner la page 1 pour chacun, puis cliquer sur **Confirm fields and reassess**.
+4. Comparer les deux dernieres decisions affichees. Le troisieme instantane accorde automatiquement **3 700 EUR**. Dans **Decision citations**, ouvrir le devis cite pour le montant et verifier la page 1. Le fichier `review.json` du dossier de sortie conserve les trois instantanes.
 
 ## Services optionnels
 
