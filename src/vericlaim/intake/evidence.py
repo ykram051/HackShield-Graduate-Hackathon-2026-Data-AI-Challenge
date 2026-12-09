@@ -11,6 +11,7 @@ from pathlib import Path
 from vericlaim.evidence_store import IntakeValidationError, validate_evidence_store
 
 from .archive import DocumentArchive
+from .pdf import PDF_ERRORS, extract_pdf_lines
 
 
 _ESTIMATE_ISSUES = {
@@ -18,8 +19,10 @@ _ESTIMATE_ISSUES = {
     "estimate_unreadable",
     "estimate_malformed",
     "estimate_multiple",
+    "estimate_scan_only",
 }
-_ESTIMATE_KINDS = {"estimate_amount", "estimate_currency", "estimate_date"}
+_ESTIMATE_KINDS = {"estimate_amount", "estimate_currency", "estimate_date", "estimate_document_status"}
+_ESTIMATE_SUFFIXES = {".txt", ".pdf"}
 _TOTAL = re.compile(r"\s*Montant total TTC\s*:(.*)", re.IGNORECASE)
 _ESTIMATE_DATE = re.compile(r"\s*Date du devis\s*:(.*)", re.IGNORECASE)
 _PRICE = re.compile(r"([0-9]+(?:[.,][0-9]{1,2})?)\s+([A-Za-z]{3})")
@@ -61,8 +64,8 @@ def _sequence(value, field):
     return value
 
 
-def _fact(claim_id, source_type, source_ref, kind, value, *, document_sha256=None, document_version=None):
-    attributes = {"kind": kind, "value": value}
+def _fact(claim_id, source_type, source_ref, kind, value, *, document_sha256=None, document_version=None, **location):
+    attributes = {"kind": kind, "value": value, **location}
     if document_sha256 is not None:
         attributes["document_sha256"] = document_sha256
     if document_version is not None:
@@ -78,31 +81,21 @@ def _fact(claim_id, source_type, source_ref, kind, value, *, document_sha256=Non
     }
 
 
-def _read_estimate(claim_id, fixture_dir, reference, archive, *, require_complete=False):
-    if reference is None:
-        return [], "estimate_missing"
-    path = fixture_dir / reference
-    try:
-        raw = path.read_bytes()
-        lines = raw.decode("utf-8-sig").splitlines()
-    except FileNotFoundError:
-        return [], "estimate_missing"
-    except (OSError, UnicodeError, ValueError):
-        return [], "estimate_unreadable"
-
-    # Git can change line endings when checking out the same estimate on Windows.
-    digest = sha256(raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")).hexdigest()
+def extract_estimate_fields(lines, reference):
+    """Parse unique labelled passages from page/line/text triples."""
     extracted = []
     for pattern, field in ((_TOTAL, "estimate_amount"), (_ESTIMATE_DATE, "estimate_date")):
         matches = [
-            (number, match.group(1).strip())
-            for number, line in enumerate(lines, 1)
+            (page, number, line, match.group(1).strip())
+            for page, number, line in lines
             if (match := pattern.fullmatch(line))
         ]
         if len(matches) != 1:
             continue
-        number, value = matches[0]
-        source = f"{Path(reference).as_posix()}#L{number}"
+        page, number, passage, value = matches[0]
+        locator = f"page={page}&line={number}" if page else f"L{number}"
+        location = {"page": page, "passage": passage} if page else {}
+        source = f"{Path(reference).as_posix()}#{locator}"
         if field == "estimate_amount":
             price = _PRICE.fullmatch(value)
             if price is None:
@@ -120,14 +113,42 @@ def _read_estimate(claim_id, fixture_dir, reference, archive, *, require_complet
                 values = {"estimate_date": _date(value, field)}
             except IntakeValidationError:
                 continue
-        extracted.extend((source, kind, fact_value) for kind, fact_value in values.items())
-    issue = None if len(extracted) == 3 else "estimate_malformed"
+        extracted.extend((source, kind, fact_value, location) for kind, fact_value in values.items())
+    return extracted
+
+
+def _read_estimate(claim_id, fixture_dir, reference, archive, *, require_complete=False):
+    if reference is None:
+        return [], "estimate_missing"
+    path = fixture_dir / reference
+    try:
+        raw = path.read_bytes()
+        pdf = path.suffix.lower() == ".pdf"
+        if pdf:
+            lines, scans = extract_pdf_lines(raw)
+        else:
+            lines = [(None, i, line) for i, line in enumerate(raw.decode("utf-8-sig").splitlines(), 1)]
+            scans = []
+    except FileNotFoundError:
+        return [], "estimate_missing"
+    except PDF_ERRORS:
+        return [], "estimate_unreadable"
+
+    # Git can change line endings when checking out the same estimate on Windows.
+    digest = sha256(raw if pdf else raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")).hexdigest()
+    extracted = extract_estimate_fields(lines, reference)
+    issue = "estimate_scan_only" if scans else None if len(extracted) == 3 else "estimate_malformed"
     if issue and require_complete:
         return [], issue
-    version = archive.save(raw) if archive is not None and extracted else None
+    if scans:
+        extracted.extend(
+            (f"{Path(reference).as_posix()}#page={page}", "estimate_document_status", "image_only", {"page": page})
+            for page in scans
+        )
+    version = archive.save(raw) if archive is not None and (pdf or extracted) else None
     facts = [
-        _fact(claim_id, "pdf", source, kind, value, document_sha256=digest, document_version=version)
-        for source, kind, value in extracted
+        _fact(claim_id, "pdf", source, kind, value, document_sha256=digest, document_version=version, **location)
+        for source, kind, value, location in extracted
     ]
     return facts, issue
 
@@ -199,7 +220,7 @@ def build_evidence_store(
         for kind, pointer, value in policy_fields
     )
 
-    estimates = [ref for ref in attachments if Path(ref).suffix.lower() == ".txt"]
+    estimates = [ref for ref in attachments if Path(ref).suffix.lower() in _ESTIMATE_SUFFIXES]
     if len(estimates) > 1:
         document_facts, issue = [], "estimate_multiple"
     else:
@@ -230,8 +251,8 @@ def replace_estimate(
     validate_evidence_store(previous)
     if claim_id != previous["claim_id"]:
         raise IntakeValidationError("invalid_input", "previous snapshot belongs to a different claim")
-    if not isinstance(new_estimate, (str, Path)) or Path(new_estimate).suffix.lower() != ".txt":
-        raise IntakeValidationError("invalid_input", "replacement must be a .txt file")
+    if not isinstance(new_estimate, (str, Path)) or Path(new_estimate).suffix.lower() not in _ESTIMATE_SUFFIXES:
+        raise IntakeValidationError("invalid_input", "replacement must be a .txt or .pdf file")
     facts, issue = _read_estimate(claim_id, Path(fixture_dir), str(new_estimate), archive, require_complete=True)
     if issue:
         raise IntakeValidationError(issue, str(new_estimate))

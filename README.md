@@ -74,7 +74,7 @@ Le prototype Python rejoue les quatre dossiers synthetiques et exporte les preuv
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-intake.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-evaluation.txt
 $env:PYTHONPATH = "src"
 ```
 
@@ -116,6 +116,16 @@ for case_id, snapshot_number in (("CLM-SYN-001", 1), ("CLM-SYN-002", 2)):
 Le devis initial doit afficher `1850 EUR` et le devis de remplacement `4200 EUR`. Pour les details sur les versions et le reexamen, voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md).
 
 Le [rapport PDF](output/pdf/vericlaim-results.pdf) presente les resultats des quatre dossiers, des deux reexamens et de la verification des citations.
+
+### Reexamen interactif
+
+Pour essayer le parcours dans un navigateur, demarrer le serveur local puis ouvrir [VeriClaim Review](http://127.0.0.1:8765/). Pour le dossier 002, televerser le devis de remplacement fourni en [PDF](data/synthetic-dataset/uploads/repair-estimate-002.pdf) ou en [texte](data/synthetic-dataset/uploads/repair-estimate-002.txt). Le dossier 003 permet de signaler que le devis concerne un autre accident.
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.review serve
+```
+
+Les historiques et notes de revue sont ecrits dans `data/raw/vericlaim-review/`. Voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md) pour les actions CLI, les PDF et le format des citations. Voir le [rapport d'evaluation](data/synthetic-dataset/CONTRAST_EVALUATION.md) pour les contrastes, l'OCR experimental et leurs commandes.
 
 ## Services optionnels
 

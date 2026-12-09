@@ -1,0 +1,5 @@
+[
+  {"id":"date-boundary","split":"development","field":"estimate_date","before":"2026-11-20","after":"2026-11-19","before_expected":["covered","automatic",1550],"after_expected":["undetermined","fraud_review",null]},
+  {"id":"cent-boundary","split":"reserved","field":"estimate_amount","before":1850,"after":1850.01,"before_expected":["covered","automatic",1550],"after_expected":["covered","automatic",1550.01]},
+  {"id":"deductible-only","split":"reserved","field":"deductible_eur","before":300,"after":450,"before_expected":["covered","automatic",1550],"after_expected":["covered","automatic",1400]}
+]

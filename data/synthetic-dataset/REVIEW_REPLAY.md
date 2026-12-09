@@ -1,6 +1,6 @@
 # Local decision and review replay
 
-Install the dependency with `python -m pip install -r requirements-intake.txt`. From the repository root in PowerShell, run:
+Install the dependencies with `python -m pip install -r requirements-evaluation.txt`. From the repository root in PowerShell, run:
 
 ```powershell
 $env:PYTHONPATH = "src"; python -m vericlaim.demo
@@ -28,3 +28,22 @@ Pass the new intake snapshot and supplied clause Markdown to `enrich_evidence_st
 To record a reviewer finding for case 003, pass the current estimate-date evidence ID as `earlier_estimate_id`. The finding is stored with its citation. The earlier estimate remains openable and the new assessment requests a current estimate. Pass IDs in `disputed_fact_ids` to record challenges to facts such as the form description supporting the mechanical-failure exclusion.
 
 The arbiter takes only the enriched EvidenceStore. It checks citations and computes the covered EUR amount from the cited estimate and deductible. The checks apply the supplied synthetic clauses by ID. They treat an estimate dated before the declared incident as a document-link discrepancy and differing EUR totals as an amount discrepancy. Correlated discrepancies share a document version and a single fraud-review score. The synthetic score is a routing heuristic. The text prototype uses declared descriptions, dates, and amounts. Image attachments are inventory references, and the prototype does not independently verify crash damage or interpret arbitrary policy wording. Reviewer requests are based on the synthetic policy only.
+
+## Interactive review
+
+With `PYTHONPATH=src`, run the following from the repository root. Each command reads and updates the same local `data/raw/vericlaim-review/review.json` unless you pass `--output <directory>` before the action. Use a different output directory for a fresh session.
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.review show 002
+.\.venv\Scripts\python.exe -m vericlaim.review upload 002 data/synthetic-dataset/uploads/repair-estimate-002.pdf
+.\.venv\Scripts\python.exe -m vericlaim.review grade 002 1 agree --note "The initial request is justified."
+.\.venv\Scripts\python.exe -m vericlaim.review grade 002 2 agree --note "The replacement supports the payout."
+.\.venv\Scripts\python.exe -m vericlaim.review show 003
+.\.venv\Scripts\python.exe -m vericlaim.review record-earlier 003
+```
+
+For the local browser workflow, run `python -m vericlaim.review serve` and open [the review screen](http://127.0.0.1:8765/). In **Case 002**, choose the replacement file and select **Upload and reassess**. Grade the decisions independently with **Agree**, **Disagree**, or **Uncertain**. In **Case 003**, compare the two dates and record that the estimate belongs to another accident. The browser shows the latest two decisions, their checks and citations, and why the earlier total leaves the current comparison. `show` lists the full history. The session is designed for one local reviewer.
+
+## PDF estimates
+
+Upload a text estimate or a digitally generated PDF with selectable text. PDF citations identify a one-based page and the matching extracted passage. The review screen links to the archived PDF at that page. The supported labels remain `Montant total TTC` and `Date du devis`; duplicate or unparseable fields require review. An image-only page triggers a request for a readable estimate with selectable text. Scan uploads leave the last valid snapshot intact. OCR scoring is an [offline experiment](CONTRAST_EVALUATION.md).

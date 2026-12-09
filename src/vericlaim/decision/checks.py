@@ -177,15 +177,21 @@ def enrich_evidence_store(
                 issue_facts.append(item)
         estimate_facts = [estimate_date, estimate_amount, currency]
         complete = all(estimate_facts) and not issue_facts
+        estimate_request = (
+            "Provide a readable repair estimate with selectable text; the supplied PDF contains an image-only page."
+            if "estimate_scan_only" in issue_codes else
+            "Provide a readable repair estimate for the declared accident."
+        )
         if earlier:
             check("repair_evidence", "C-03", "missing", "The supplied estimate is for an earlier incident.",
                   [description, incident_date, estimate_date, earlier],
                   request="Provide a repair estimate for the current accident.")
         elif not complete or not description:
-            request = ("Provide a readable repair estimate for the declared accident."
+            request = (estimate_request
                        if not complete else "Provide a description of the declared accident.")
             check("repair_evidence", "C-03", "missing", "The claim lacks complete repair evidence or an incident description.",
-                  [description, *estimate_facts, *issue_facts, *by_kind.get("attachment_ref", [])], request=request)
+                  [description, *estimate_facts, *issue_facts, *by_kind.get("estimate_document_status", []),
+                   *by_kind.get("attachment_ref", [])], request=request)
         else:
             check("repair_evidence", "C-03", "met", "An incident description and a readable estimate are available.",
                   [description, *estimate_facts])
@@ -221,7 +227,7 @@ def enrich_evidence_store(
               [estimate_amount, currency, deductible, earlier],
               request=("Confirm the deductible under the policy." if deductible is None else
                        "Provide a repair estimate for the current accident." if earlier else
-                       "Provide a readable repair estimate for the declared accident." if not complete else
+                       estimate_request if not complete else
                        "Provide comparable declared and estimated amounts in EUR.") if not payable_inputs else None)
 
     conflicts = [item for item in checks if item["attributes"]["status"] == "conflicting"]

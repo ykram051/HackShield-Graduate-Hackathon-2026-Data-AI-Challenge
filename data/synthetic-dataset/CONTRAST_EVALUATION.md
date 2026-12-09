@@ -1,0 +1,56 @@
+# Contrast-set and OCR evaluation
+
+Run from the repository root after the [README setup](../../README.md#installation).
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.evaluation contrasts
+.\.venv\Scripts\python.exe -m vericlaim.evaluation ocr --ocr-engine windows --output data/raw/vericlaim-ocr-windows
+```
+
+The contrast report, generated PDFs and archived sources are written under `data/raw/vericlaim-evaluation/`. The OCR run writes the three image-only PDFs, annotated page passages and scores to its output directory. The Windows baseline requires Poppler's `pdftoppm`, Windows PowerShell and the en-US Windows OCR language pack.
+
+## Contrast protocol
+
+Each pair changes one semantic fact. The accident date and other facts are fixed within each pair. The cent and deductible pairs were reserved from rule tuning. The initial characterization expected the existing exact-equality rule to send the cent edit to fraud review. The independent clause audit set the policy expectation to automatic coverage because the single cent is treated as immaterial for this benchmark. The routing rule was kept unchanged. That difference is counted as a miss.
+
+| Pair | Single change | Expected effect | Observed |
+| --- | --- | --- | --- |
+| Date boundary | Estimate dated accident day → day before | Automatic coverage → fraud review | Agreed |
+| Cent boundary (reserved) | €1,850.00 → €1,850.01 | Automatic coverage retained. Payout increases €0.01. | Fraud review. The exact-equality rule flags a small difference. |
+| Deductible only (reserved) | €300 → €450 | Decision and route retained. Payout falls from €1,550 to €1,400. | Agreed |
+
+| Measure | All contrast cases | Reserved cases |
+| --- | ---: | ---: |
+| Extraction exact match (date, total, currency) | 18/18 | 12/12 |
+| Decision agreement | 5/6 | 3/4 |
+| Routing agreement | 5/6 | 3/4 |
+| Joint decision, route and payout agreement | 5/6 | 3/4 |
+
+All 23 tests passed, including the four official synthetic scenarios, the scan review path and the browser form round trip. Treat synthetic fraud labels as **review-routing labels**. The benchmark does not measure detection of real fraud.
+
+Mean processing time was **11.54 ms** and nearest-rank p95 was **16.72 ms** over 60 local runs on Windows with Python 3.12 and pypdf 6.21.4. Timing includes PDF extraction, archiving, evidence checks and arbitration. It excludes fixture generation and one warm-up per case. These are warmed local measurements.
+
+### Manual citation-support sample
+
+Reviewed one decisive reason from the changed half of each pair. All three citation bundles resolved to their archived passages or form fields. Two of three supported the full conclusion. This is a small, purpose-selected sample.
+
+| Reason | What the cited sources established | Support |
+| --- | --- | --- |
+| Earlier estimate | C-04, PDF page 1 line 3 (2026-11-19) and the form incident date (2026-11-20) establish the date contradiction. | Yes |
+| One-cent fraud route | C-04 requires a material contradiction. PDF page 1 line 2 (€1,850.01) and the form (€1,850) establish the difference. They do not establish materiality. | No |
+| Deductible payout | C-05, PDF page 1 line 2 (€1,850) and the policy deductible (€450) support €1,400. | Yes |
+
+The pair design follows the contrast-set approach from [Gardner et al.](https://aclanthology.org/2020.findings-emnlp.117/). Digital extraction uses [pypdf's text extraction API](https://pypdf.readthedocs.io/en/latest/user/extract-text.html).
+
+## Scan OCR experiment
+
+**PP-StructureV3 and the Windows OCR baseline each matched 9/9 fields over three synthetic scans**, including a two-degree rotated page. The ground-truth totals were €4,200.00, €1,850.01 and €9,876.54, with separate known dates. The Paddle run used PaddleOCR 3.8.0 and PaddlePaddle 3.3.1 on CPU with oneDNN disabled. This small clean sample does not establish production scan reliability. When an estimate is required, the live pipeline sends image-only PDFs to review and asks for a readable repair estimate.
+
+The [PP-StructureV3](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html) adapter uses page-level recognized passages and layout labels. To try it, install the optional Paddle CPU runtime and document parser in an isolated environment, then run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "paddlepaddle>=3.2,<4" "paddleocr[doc-parser]>=3.3,<4"
+.\.venv\Scripts\python.exe -m vericlaim.evaluation ocr --ocr-engine paddle --output data/raw/vericlaim-ocr-paddle
+```
+
+Paddle may download model weights on the first run. The offline evaluation path has no connection to automatic claim decisions. Independent vehicle-damage verification remains outside this prototype.

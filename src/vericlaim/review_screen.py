@@ -1,0 +1,209 @@
+from email import policy
+from email.parser import BytesParser
+from html import escape
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from secrets import token_urlsafe
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+from vericlaim.review import GRADES, REVIEW_CASES, ReviewSession
+
+
+_STYLE = """
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#172b3a;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:36px 24px 64px}header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:32px;letter-spacing:-.04em}h2{font-size:21px}h3{font-size:16px}
+a{color:#07685e}nav{display:flex;gap:18px}nav a[aria-current=page]{font-weight:750}
+section,article{padding:20px;background:white;border:1px solid #d8e2e9;border-radius:12px;margin-top:14px}
+.columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:16px}
+.detail{color:#526675;font-size:14px}.error{border-left:4px solid #a73331;color:#8b2725;background:#fff5f2;padding:12px}
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 16px}.dates strong{display:block;font-size:20px}
+.check{border-top:1px solid #e0e8ed;padding:10px 0}.flag{background:#fff2d2;padding:2px 6px;border-radius:4px}
+label{display:block;margin:10px 0 4px}button,select,input{font:inherit}button{background:#0b695e;border:0;color:white;padding:8px 13px;border-radius:6px;cursor:pointer}
+form button{margin-top:8px}li{margin-bottom:5px}details{margin-top:12px}summary{cursor:pointer;font-weight:650}
+"""
+
+
+def _fact(entry, kind):
+    return next(
+        (fact for fact in entry["evidence_store"]["evidences"] if fact["attributes"]["kind"] == kind),
+        None,
+    )
+
+
+def _source_link(case_id, number, fact):
+    if not fact or not fact["attributes"].get("document_version"):
+        return ""
+    href = "/source?" + urlencode({"case": case_id, "snapshot": number, "id": fact["evidence_id"]})
+    attrs = fact["attributes"]
+    if attrs.get("page"):
+        href += f"#page={attrs['page']}"
+    return f' <a href="{escape(href)}" target="_blank" rel="noopener">{escape(fact["source_ref"])}</a>'
+
+
+def _hidden(name, value):
+    return f'<input type="hidden" name="{name}" value="{escape(str(value))}">'
+
+
+def _card(case_id, number, entry, title, token):
+    decision = entry["decision"]
+    money = decision["eligible_amount_eur"]
+    by_id = {fact["evidence_id"]: fact for fact in entry["evidence_store"]["evidences"]}
+    cites = []
+    for ref in decision["citations"]:
+        fact = by_id[ref]
+        passage = fact["attributes"].get("passage")
+        supporting_text = f'<br><span class="detail">{escape(passage)}</span>' if passage else ""
+        cites.append(f'<li>{escape(fact["claim"])}{_source_link(case_id, number, fact)}{supporting_text}</li>')
+    checks = []
+    for fact in by_id.values():
+        attrs = fact["attributes"]
+        if attrs["kind"] == "decision_check":
+            provisional = ' <span class="flag">Provisional</span>' if attrs["provisional"] else ""
+            checks.append(f'<div class="check"><strong>{escape(attrs["clause_id"])} · {escape(attrs["status"])}</strong>'
+                          f'{provisional}<br>{escape(fact["claim"])}</div>')
+    requests = "".join(f'<li>{escape(item["message"])}</li>' for item in decision["review_requests"])
+    grade = entry["grade"] or {"value": "", "note": ""}
+    options = "".join(f'<option{" selected" if value == grade["value"] else ""}>{value}</option>' for value in GRADES)
+    selected = "" if grade["value"] else "<option disabled selected value=''>Choose a grade</option>"
+    payout = f" · €{money:,.2f}" if money is not None else ""
+    return (
+        f'<article><div class="detail">Snapshot {number}</div><h2>{title}</h2>'
+        f'<p><strong>{escape(decision["decision"].replace("_", " ").capitalize())}</strong> · '
+        f'{escape(decision["route"].replace("_", " "))}{payout}</p>'
+        + (f"<ul>{requests}</ul>" if requests else "")
+        + f'<details open><summary>Policy checks</summary>{"".join(checks)}</details>'
+        f'<details><summary>Decision citations</summary><ul>{"".join(cites)}</ul></details>'
+        f'<form action="/action" method="post">{_hidden("token", token)}{_hidden("case", case_id)}'
+        f'{_hidden("action", "grade")}{_hidden("snapshot", number)}'
+        f'<label>Grade decision <select name="grade" required>{selected}{options}</select></label>'
+        f'<label>Reviewer note <input name="note" maxlength="500" value="{escape(grade["note"])}"></label>'
+        '<button>Save grade</button></form></article>'
+    )
+
+
+def render_review(session, case_id, token, error=""):
+    history = session.history(case_id)
+    current = history[-1]
+    accident = _fact(current, "incident_date")
+    estimate = _fact(current, "estimate_date")
+    form = f'{_hidden("token", token)}{_hidden("case", case_id)}'
+    navigation = " ".join(
+        f'<a href="/?case={item}"{" aria-current=page" if item == case_id else ""}>Case {item[-3:]}</a>'
+        for item in REVIEW_CASES
+    )
+    cards = ""
+    if len(history) > 1:
+        cards += _card(case_id, len(history) - 1, history[-2], "Previous decision", token)
+    cards += _card(case_id, len(history), current, "Current decision", token)
+    finding = _fact(current, "reviewer_finding")
+    earlier_action = ""
+    if case_id.endswith("003") and estimate and not finding:
+        earlier_action = (
+            f'<form action="/action" method="post">{form}{_hidden("action", "earlier")}'
+            f'{_hidden("estimate", estimate["evidence_id"])}<button>Record that this estimate belongs to another accident</button></form>'
+        )
+    explanation = (
+        '<p>The earlier estimate remains in the evidence history. Its amount is no longer compared '
+        'with the amount declared for this accident. The new decision requests a current estimate.</p>'
+        if finding and finding["attributes"]["value"] == "earlier_incident" else ""
+    )
+    return (
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        f'<title>VeriClaim review</title><style>{_STYLE}</style><main><header><h1>VeriClaim review</h1>'
+        f'<nav aria-label="Claims">{navigation}</nav></header><h2>{case_id}</h2>'
+        + (f'<p class="error" role="alert">{escape(error)}</p>' if error else "")
+        + '<section><h2>Accident and supporting estimate</h2><div class="dates">'
+        f'<div>Declared accident<strong>{escape(accident["attributes"]["value"])}</strong></div>'
+        f'<div>Estimate date<strong>{escape(estimate["attributes"]["value"]) if estimate else "Unavailable"}</strong>'
+        f'{_source_link(case_id, len(history), estimate)}</div></div>{explanation}{earlier_action}'
+        f'<form action="/action" method="post" enctype="multipart/form-data">{form}{_hidden("action", "upload")}'
+        '<label for="file">Replacement repair estimate (.txt or .pdf)</label>'
+        '<input id="file" type="file" accept=".txt,.pdf" name="estimate" required> <button>Upload and reassess</button>'
+        f'</form></section><div class="columns">{cards}</div></main></html>'
+    )
+
+
+def serve_review(root, port, *, ready=None):
+    token = token_urlsafe(32)
+
+    class Handler(BaseHTTPRequestHandler):
+        def respond(self, body, status=200, mime="text/html; charset=utf-8"):
+            self.send_response(status)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            url = urlsplit(self.path)
+            query = {key: values[0] for key, values in parse_qs(url.query).items()}
+            case_id = query.get("case", REVIEW_CASES[0])
+            try:
+                session = ReviewSession(root)
+                if url.path == "/":
+                    self.respond(render_review(session, case_id, token).encode())
+                elif url.path == "/source":
+                    fact, raw, _ = session.reopen(case_id, int(query["snapshot"]), query["id"])
+                    mime = "application/pdf" if fact["source_ref"].rsplit("#", 1)[0].lower().endswith(".pdf") else "text/plain; charset=utf-8"
+                    self.respond(raw, mime=mime)
+                else:
+                    self.send_error(404)
+            except (KeyError, ValueError, OSError):
+                self.send_error(404)
+
+        def do_POST(self):
+            if self.path != "/action":
+                self.send_error(404)
+                return
+            case_id = REVIEW_CASES[0]
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 10 * 1024 * 1024:
+                    raise ValueError("upload must be under 10 MiB")
+                raw = self.rfile.read(size)
+                content_type = self.headers.get("Content-Type", "")
+                upload = None
+                if content_type.startswith("multipart/form-data"):
+                    message = BytesParser(policy=policy.default).parsebytes(
+                        f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode() + raw
+                    )
+                    fields = {}
+                    for part in message.iter_parts():
+                        name = part.get_param("name", header="content-disposition")
+                        if part.get_filename():
+                            upload = (part.get_filename(), part.get_payload(decode=True))
+                        else:
+                            fields[name] = part.get_content().strip()
+                else:
+                    fields = {key: values[0] for key, values in parse_qs(raw.decode()).items()}
+                if fields.get("token") != token:
+                    self.send_error(403)
+                    return
+                case_id = fields["case"]
+                session = ReviewSession(root)
+                action = fields["action"]
+                if action == "upload" and upload:
+                    session.upload_bytes(case_id, *upload)
+                elif action == "earlier":
+                    session.record_earlier_incident(case_id, fields["estimate"])
+                elif action == "grade":
+                    session.grade(case_id, int(fields["snapshot"]), fields["grade"], fields.get("note", ""))
+                else:
+                    raise ValueError("select a valid review action and file")
+            except (KeyError, ValueError, OSError) as exc:
+                if case_id not in REVIEW_CASES:
+                    self.send_error(400)
+                    return
+                page = render_review(ReviewSession(root), case_id, token, str(exc))
+                self.respond(page.encode(), status=400)
+                return
+            self.send_response(303)
+            self.send_header("Location", "/?" + urlencode({"case": case_id}))
+            self.end_headers()
+
+    with HTTPServer(("127.0.0.1", port), Handler) as server:
+        print(f"VeriClaim review at http://127.0.0.1:{server.server_port}", flush=True)
+        if ready:
+            ready(server)
+        server.serve_forever()
