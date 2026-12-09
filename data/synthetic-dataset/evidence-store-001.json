@@ -1,0 +1,237 @@
+{
+  "claim_id": "CLM-SYN-001",
+  "domain": "auto",
+  "evidences": [
+    {
+      "evidence_id": "ev-claim-id-d2173b0c1c09f8d1381e76eee6ca35b979a789fa9c702bf46fb4b15c58ab0add",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/claim_id",
+      "claim": "claim id: CLM-SYN-001",
+      "confidence": 1,
+      "attributes": {
+        "kind": "claim_id",
+        "value": "CLM-SYN-001"
+      }
+    },
+    {
+      "evidence_id": "ev-claim-policy-id-396fb6c77cc4e678343b920d9ac736c7e842f888503caf2be4d1f7a7190747ea",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/policy_id",
+      "claim": "claim policy id: POL-SYN-AUTO-001",
+      "confidence": 1,
+      "attributes": {
+        "kind": "claim_policy_id",
+        "value": "POL-SYN-AUTO-001"
+      }
+    },
+    {
+      "evidence_id": "ev-incident-date-ff9a1e5bb23410fdbc16ac2001205389432e913d8c45ffbb77a502ae63c684c7",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/incident/date",
+      "claim": "incident date: 2026-11-17",
+      "confidence": 1,
+      "attributes": {
+        "kind": "incident_date",
+        "value": "2026-11-17"
+      }
+    },
+    {
+      "evidence_id": "ev-incident-type-e8dbe6957d1bfad281974e641d25e3bfb1abec5fc961e4bbaa9325174912ed59",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/incident/type",
+      "claim": "incident type: collision",
+      "confidence": 1,
+      "attributes": {
+        "kind": "incident_type",
+        "value": "collision"
+      }
+    },
+    {
+      "evidence_id": "ev-incident-description-254e8befd65c44dcf88d7ef33a46e42e2b5f31d1d158044a12dac151038e74ef",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/incident/description",
+      "claim": "incident description: Lateral impact while parking.",
+      "confidence": 1,
+      "attributes": {
+        "kind": "incident_description",
+        "value": "Lateral impact while parking."
+      }
+    },
+    {
+      "evidence_id": "ev-form-amount-eur-a4b01f975ffacab1d5272d4425011db9f59ed7b1c1f81c555e8daa356939ee37",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/estimated_amount_eur",
+      "claim": "form amount eur: 1850",
+      "confidence": 1,
+      "attributes": {
+        "kind": "form_amount_eur",
+        "value": 1850
+      }
+    },
+    {
+      "evidence_id": "ev-reported-by-5c4ffccc4ffefb4866e2f46e14b1a0b4185b2d472d312cc597bd8bd32448478c",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/reported_by",
+      "claim": "reported by: policyholder",
+      "confidence": 1,
+      "attributes": {
+        "kind": "reported_by",
+        "value": "policyholder"
+      }
+    },
+    {
+      "evidence_id": "ev-attachment-ref-9015534bc79ca9782c7ad27ef322cba3ea4d96164a25fe4e079438dfec1a36af",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/attachments/0",
+      "claim": "attachment ref: ../sample-claim/damage-left-side.svg",
+      "confidence": 1,
+      "attributes": {
+        "kind": "attachment_ref",
+        "value": "../sample-claim/damage-left-side.svg"
+      }
+    },
+    {
+      "evidence_id": "ev-attachment-ref-1fe43ea66abbd9088c429b991126a55b9c00f120c3a9aabb471cd50fe4bc0e85",
+      "source_type": "form",
+      "source_ref": "claims.json#/0/attachments/1",
+      "claim": "attachment ref: ../sample-claim/repair-estimate.txt",
+      "confidence": 1,
+      "attributes": {
+        "kind": "attachment_ref",
+        "value": "../sample-claim/repair-estimate.txt"
+      }
+    },
+    {
+      "evidence_id": "ev-policy-id-acc764c6afb16e442f82c3527328e344d8716374254d8a3215836299309827fe",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/policy_id",
+      "claim": "policy id: POL-SYN-AUTO-001",
+      "confidence": 1,
+      "attributes": {
+        "kind": "policy_id",
+        "value": "POL-SYN-AUTO-001"
+      }
+    },
+    {
+      "evidence_id": "ev-policy-product-97d5849664b09085c573d5f806dfcb617dbb220fc7c51500d997c3b96089e0da",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/product",
+      "claim": "policy product: auto-premium",
+      "confidence": 1,
+      "attributes": {
+        "kind": "policy_product",
+        "value": "auto-premium"
+      }
+    },
+    {
+      "evidence_id": "ev-policy-effective-from-8d4480d6faad3858dec536f8372d32a6d9d50730153aaa9b6b38178a333d04e0",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/effective_from",
+      "claim": "policy effective from: 2026-01-01",
+      "confidence": 1,
+      "attributes": {
+        "kind": "policy_effective_from",
+        "value": "2026-01-01"
+      }
+    },
+    {
+      "evidence_id": "ev-policy-effective-to-97726c70c829f6b33d860de4bdab2556ed8b047a06d97d37bd1b825b87f1412d",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/effective_to",
+      "claim": "policy effective to: 2026-12-31",
+      "confidence": 1,
+      "attributes": {
+        "kind": "policy_effective_to",
+        "value": "2026-12-31"
+      }
+    },
+    {
+      "evidence_id": "ev-policy-deductible-eur-1b031529a2da1b42adce57874f12a74be158127670f6f463cbcd5366c2fcae79",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/deductible_eur",
+      "claim": "policy deductible eur: 300",
+      "confidence": 1,
+      "attributes": {
+        "kind": "policy_deductible_eur",
+        "value": 300
+      }
+    },
+    {
+      "evidence_id": "ev-policy-coverage-247f72b54c2ad5f65b8408364f1ef8932e8a9ab279938d4d99b3c34d2596e8a8",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/coverage/0",
+      "claim": "policy coverage: collision_damage",
+      "confidence": 1,
+      "attributes": {
+        "kind": "policy_coverage",
+        "value": "collision_damage"
+      }
+    },
+    {
+      "evidence_id": "ev-policy-coverage-e830efb7e4cd441a58a9cb76a3d16024ccd40bc66a5f089ba2442d44734de8c3",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/coverage/1",
+      "claim": "policy coverage: theft",
+      "confidence": 1,
+      "attributes": {
+        "kind": "policy_coverage",
+        "value": "theft"
+      }
+    },
+    {
+      "evidence_id": "ev-policy-coverage-48d7d34e6c4cc2d5928681046e5be46bd75ae30f31cf987749c6cde30ad6ba07",
+      "source_type": "contract",
+      "source_ref": "policies.json#/0/coverage/2",
+      "claim": "policy coverage: glass",
+      "confidence": 1,
+      "attributes": {
+        "kind": "policy_coverage",
+        "value": "glass"
+      }
+    },
+    {
+      "evidence_id": "ev-estimate-amount-1e182861309a1015de314619b934179b3558c926fcad842f61abc4e8ce52be21",
+      "source_type": "pdf",
+      "source_ref": "../sample-claim/repair-estimate.txt#L5",
+      "claim": "estimate amount: 1850",
+      "confidence": 1,
+      "attributes": {
+        "kind": "estimate_amount",
+        "value": 1850,
+        "document_sha256": "92a028d4da969c13fe7f24b2880703983c80af3da35ef5ca4f0f78f84ccfa191"
+      }
+    },
+    {
+      "evidence_id": "ev-estimate-currency-9cffb3a95e7b26fccf23225e041bd85e87ee8ad4d1834f026c4a1d16b5769117",
+      "source_type": "pdf",
+      "source_ref": "../sample-claim/repair-estimate.txt#L5",
+      "claim": "estimate currency: EUR",
+      "confidence": 1,
+      "attributes": {
+        "kind": "estimate_currency",
+        "value": "EUR",
+        "document_sha256": "92a028d4da969c13fe7f24b2880703983c80af3da35ef5ca4f0f78f84ccfa191"
+      }
+    },
+    {
+      "evidence_id": "ev-estimate-date-70228ac1f3126d49a8dea90bc4c4fa739ff4cfbf48b747c8a9d85fe1d18cdf86",
+      "source_type": "pdf",
+      "source_ref": "../sample-claim/repair-estimate.txt#L6",
+      "claim": "estimate date: 2026-11-18",
+      "confidence": 1,
+      "attributes": {
+        "kind": "estimate_date",
+        "value": "2026-11-18",
+        "document_sha256": "92a028d4da969c13fe7f24b2880703983c80af3da35ef5ca4f0f78f84ccfa191"
+      }
+    }
+  ],
+  "fraud": {
+    "score": 0,
+    "signals": []
+  },
+  "consistency": {
+    "status": "consistent",
+    "issues": []
+  }
+}

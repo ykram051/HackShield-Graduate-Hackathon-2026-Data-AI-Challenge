@@ -66,6 +66,10 @@ data/synthetic-dataset/  Cas, polices et contrat synthetiques
 data/vehide/             Instructions pour le dataset image principal
 ```
 
+## Prototype local
+
+Le prototype Python rejoue les quatre dossiers synthetiques et exporte les preuves, les decisions et les changements lors des reexamens. Voir le [guide de lancement et de revue](data/synthetic-dataset/REVIEW_REPLAY.md).
+
 ## Services optionnels
 
 Une implementation locale est acceptable. Les services suivants sont facultatifs : un fournisseur LLM, Supabase pour la persistance et Langfuse pour la tracabilite. Les equipes doivent documenter leurs choix et les limites de leur prototype.
