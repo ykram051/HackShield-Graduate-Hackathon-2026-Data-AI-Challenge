@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from secrets import token_urlsafe
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from vericlaim.review import GRADES, REVIEW_CASES, ReviewSession
+from vericlaim.review import GRADES, OCR_FIELDS, REVIEW_CASES, ReviewSession
 
 
 _STYLE = """
@@ -20,6 +20,7 @@ section,article{padding:20px;background:white;border:1px solid #d8e2e9;border-ra
 .check{border-top:1px solid #e0e8ed;padding:10px 0}.flag{background:#fff2d2;padding:2px 6px;border-radius:4px}
 label{display:block;margin:10px 0 4px}button,select,input{font:inherit}button{background:#0b695e;border:0;color:white;padding:8px 13px;border-radius:6px;cursor:pointer}
 form button{margin-top:8px}li{margin-bottom:5px}details{margin-top:12px}summary{cursor:pointer;font-weight:650}
+iframe{width:100%;min-height:480px;border:1px solid #d8e2e9;border-radius:8px}
 """
 
 
@@ -30,14 +31,18 @@ def _fact(entry, kind):
     )
 
 
-def _source_link(case_id, number, fact):
-    if not fact or not fact["attributes"].get("document_version"):
-        return ""
+def _source_url(case_id, number, fact):
     href = "/source?" + urlencode({"case": case_id, "snapshot": number, "id": fact["evidence_id"]})
     attrs = fact["attributes"]
     if attrs.get("page"):
         href += f"#page={attrs['page']}"
-    return f' <a href="{escape(href)}" target="_blank" rel="noopener">{escape(fact["source_ref"])}</a>'
+    return escape(href)
+
+
+def _source_link(case_id, number, fact):
+    if not fact or not fact["attributes"].get("document_version"):
+        return ""
+    return f' <a href="{_source_url(case_id, number, fact)}" target="_blank" rel="noopener">{escape(fact["source_ref"])}</a>'
 
 
 def _hidden(name, value):
@@ -59,18 +64,33 @@ def _card(case_id, number, entry, title, token):
         attrs = fact["attributes"]
         if attrs["kind"] == "decision_check":
             provisional = ' <span class="flag">Provisional</span>' if attrs["provisional"] else ""
+            classification = attrs.get("classification")
+            category = (f' <span class="detail">· {escape(classification.replace("_", " "))}</span>'
+                        if classification else "")
+            detail = ""
+            if attrs["code"] == "damage_location":
+                detail = "".join(
+                    f'<div class="detail">{escape(item["claim"])}{_source_link(case_id, number, item)}</div>'
+                    for ref in attrs["citations"] if (item := by_id[ref])["attributes"]["kind"] != "policy_clause"
+                )
             checks.append(f'<div class="check"><strong>{escape(attrs["clause_id"])} · {escape(attrs["status"])}</strong>'
-                          f'{provisional}<br>{escape(fact["claim"])}</div>')
+                          f'{category}{provisional}<br>{escape(fact["claim"])}{detail}</div>')
     requests = "".join(f'<li>{escape(item["message"])}</li>' for item in decision["review_requests"])
     grade = entry["grade"] or {"value": "", "note": ""}
     options = "".join(f'<option{" selected" if value == grade["value"] else ""}>{value}</option>' for value in GRADES)
     selected = "" if grade["value"] else "<option disabled selected value=''>Choose a grade</option>"
     payout = f" · €{money:,.2f}" if money is not None else ""
+    groups = "".join(
+        '<li>' + escape(", ".join(group["signals"]).replace("_", " ")) + ' · same estimate</li>'
+        for group in decision.get("fraud_groups", [])
+    )
     return (
         f'<article><div class="detail">Snapshot {number}</div><h2>{title}</h2>'
         f'<p><strong>{escape(decision["decision"].replace("_", " ").capitalize())}</strong> · '
         f'{escape(decision["route"].replace("_", " "))}{payout}</p>'
         + (f"<ul>{requests}</ul>" if requests else "")
+        + f'<p class="detail">Review score <strong>{decision["fraud_score"]:.2f}</strong> · {escape(decision.get("fraud_rationale", ""))}</p>'
+        + (f'<ul class="detail">{groups}</ul>' if groups else "")
         + f'<details open><summary>Policy checks</summary>{"".join(checks)}</details>'
         f'<details><summary>Decision citations</summary><ul>{"".join(cites)}</ul></details>'
         f'<form action="/action" method="post">{_hidden("token", token)}{_hidden("case", case_id)}'
@@ -107,6 +127,33 @@ def render_review(session, case_id, token, error=""):
         'with the amount declared for this accident. The new decision requests a current estimate.</p>'
         if finding and finding["attributes"]["value"] == "earlier_incident" else ""
     )
+    ocr_form = ""
+    if candidate := current.get("ocr"):
+        scan = _fact(current, "estimate_document_status")
+        fields = []
+        for kind in OCR_FIELDS:
+            proposal = candidate["proposals"].get(kind, {})
+            selected_page = proposal.get("page", scan["attributes"]["page"])
+            options = "".join(
+                f'<option{" selected" if page == selected_page else ""}>{page}</option>'
+                for page in range(1, scan["attributes"]["page_count"] + 1)
+            )
+            label = kind.removeprefix("estimate_").replace("_", " ").capitalize()
+            required = " required" if kind != "estimate_damage_area" else ""
+            fields.append(
+                f'<label>{label}<input name="{kind}" value="{escape(str(proposal.get("value", "")))}"{required}></label>'
+                f'<label class="detail">Supporting page<select name="{kind}_page">{options}</select></label>'
+                f'<p class="detail">{escape(proposal.get("passage", "No OCR proposal."))}</p>'
+            )
+        ocr_form = (
+            '<section><h2>Confirm scan fields</h2><p>Compare each value with the archived scan. '
+            f'Edit any incorrect values before confirming.{_source_link(case_id, len(history), scan)}</p>'
+            + (f'<p class="error">{escape(candidate["error"])}</p>' if candidate["error"] else "")
+            + f'<div class="columns"><iframe title="Archived estimate PDF" src="{_source_url(case_id, len(history), scan)}"></iframe>'
+            f'<form action="/action" method="post">{form}{_hidden("action", "confirm")}'
+            f'{_hidden("snapshot", len(history))}{"".join(fields)}'
+            '<button>Confirm fields and reassess</button></form></div></section>'
+        )
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         f'<title>VeriClaim review</title><style>{_STYLE}</style><main><header><h1>VeriClaim review</h1>'
@@ -119,11 +166,11 @@ def render_review(session, case_id, token, error=""):
         f'<form action="/action" method="post" enctype="multipart/form-data">{form}{_hidden("action", "upload")}'
         '<label for="file">Replacement repair estimate (.txt or .pdf)</label>'
         '<input id="file" type="file" accept=".txt,.pdf" name="estimate" required> <button>Upload and reassess</button>'
-        f'</form></section><div class="columns">{cards}</div></main></html>'
+        f'</form></section>{ocr_form}<div class="columns">{cards}</div></main></html>'
     )
 
 
-def serve_review(root, port, *, ready=None):
+def serve_review(root, port, *, ready=None, scan_engine=None):
     token = token_urlsafe(32)
 
     class Handler(BaseHTTPRequestHandler):
@@ -184,11 +231,15 @@ def serve_review(root, port, *, ready=None):
                 session = ReviewSession(root)
                 action = fields["action"]
                 if action == "upload" and upload:
-                    session.upload_bytes(case_id, *upload)
+                    session.upload_bytes(case_id, *upload, scan_engine=scan_engine)
                 elif action == "earlier":
                     session.record_earlier_incident(case_id, fields["estimate"])
                 elif action == "grade":
                     session.grade(case_id, int(fields["snapshot"]), fields["grade"], fields.get("note", ""))
+                elif action == "confirm":
+                    session.confirm_ocr(case_id, int(fields["snapshot"]),
+                                        {kind: fields.get(kind, "") for kind in OCR_FIELDS},
+                                        {kind: fields[f"{kind}_page"] for kind in OCR_FIELDS})
                 else:
                     raise ValueError("select a valid review action and file")
             except (KeyError, ValueError, OSError) as exc:

@@ -20,11 +20,18 @@ _ESTIMATE_ISSUES = {
     "estimate_malformed",
     "estimate_multiple",
     "estimate_scan_only",
+    "estimate_ocr_unconfirmed",
 }
-_ESTIMATE_KINDS = {"estimate_amount", "estimate_currency", "estimate_date", "estimate_document_status"}
+_ESTIMATE_KINDS = {"estimate_amount", "estimate_currency", "estimate_date", "estimate_document_status",
+                   "estimate_damage_area", "estimate_confirmation"}
 _ESTIMATE_SUFFIXES = {".txt", ".pdf"}
 _TOTAL = re.compile(r"\s*Montant total TTC\s*:(.*)", re.IGNORECASE)
 _ESTIMATE_DATE = re.compile(r"\s*Date du devis\s*:(.*)", re.IGNORECASE)
+_AREA = re.compile(r"\s*(?:Zone|Damage area)\s*:(.*)", re.IGNORECASE)
+_REPAIR_LINE = re.compile(
+    r"(?=.*\b(?:front|rear|left|right|avant|arri[eè]re|gauche|droit[e]?)\b)"
+    r"(?=.*\b(?:repair[s]?|replace(?:ment)?|bumper|réparation|reparation|pare-chocs)\b).+", re.IGNORECASE,
+)
 _PRICE = re.compile(r"([0-9]+(?:[.,][0-9]{1,2})?)\s+([A-Za-z]{3})")
 
 
@@ -84,7 +91,7 @@ def _fact(claim_id, source_type, source_ref, kind, value, *, document_sha256=Non
 def extract_estimate_fields(lines, reference):
     """Parse unique labelled passages from page/line/text triples."""
     extracted = []
-    for pattern, field in ((_TOTAL, "estimate_amount"), (_ESTIMATE_DATE, "estimate_date")):
+    for pattern, field in ((_TOTAL, "estimate_amount"), (_ESTIMATE_DATE, "estimate_date"), (_AREA, "estimate_damage_area")):
         matches = [
             (page, number, line, match.group(1).strip())
             for page, number, line in lines
@@ -108,12 +115,25 @@ def extract_estimate_fields(lines, reference):
             except (ValueError, OverflowError):
                 continue
             values = {"estimate_amount": numeric, "estimate_currency": price[2].upper()}
-        else:
+        elif field == "estimate_date":
             try:
                 values = {"estimate_date": _date(value, field)}
             except IntakeValidationError:
                 continue
+        else:
+            if not value:
+                continue
+            values = {field: value}
         extracted.extend((source, kind, fact_value, location) for kind, fact_value in values.items())
+    if not any(kind == "estimate_damage_area" for _, kind, _, _ in extracted):
+        for page, number, passage in lines:
+            if not _REPAIR_LINE.fullmatch(passage):
+                continue
+            locator = f"page={page}&line={number}" if page else f"L{number}"
+            extracted.append((
+                f"{Path(reference).as_posix()}#{locator}", "estimate_damage_area", passage.strip(),
+                {"page": page, "passage": passage} if page else {},
+            ))
     return extracted
 
 
@@ -125,7 +145,7 @@ def _read_estimate(claim_id, fixture_dir, reference, archive, *, require_complet
         raw = path.read_bytes()
         pdf = path.suffix.lower() == ".pdf"
         if pdf:
-            lines, scans = extract_pdf_lines(raw)
+            lines, scans, page_count = extract_pdf_lines(raw)
         else:
             lines = [(None, i, line) for i, line in enumerate(raw.decode("utf-8-sig").splitlines(), 1)]
             scans = []
@@ -137,12 +157,14 @@ def _read_estimate(claim_id, fixture_dir, reference, archive, *, require_complet
     # Git can change line endings when checking out the same estimate on Windows.
     digest = sha256(raw if pdf else raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")).hexdigest()
     extracted = extract_estimate_fields(lines, reference)
-    issue = "estimate_scan_only" if scans else None if len(extracted) == 3 else "estimate_malformed"
+    core = {"estimate_amount", "estimate_currency", "estimate_date"}
+    issue = "estimate_scan_only" if scans else None if core <= {item[1] for item in extracted} else "estimate_malformed"
     if issue and require_complete:
         return [], issue
     if scans:
         extracted.extend(
-            (f"{Path(reference).as_posix()}#page={page}", "estimate_document_status", "image_only", {"page": page})
+            (f"{Path(reference).as_posix()}#page={page}", "estimate_document_status", "image_only",
+             {"page": page, "page_count": page_count})
             for page in scans
         )
     version = archive.save(raw) if archive is not None and (pdf or extracted) else None
@@ -197,6 +219,9 @@ def build_evidence_store(
     for field in ("domain", "reported_by"):
         if field in claim:
             form_fields.append((field, f"/{field}", _string(claim[field], field)))
+    if "impact_location" in incident:
+        form_fields.append(("incident_impact_location", "/incident/impact_location",
+                            _string(incident["impact_location"], "incident/impact_location")))
     form_fields.extend(("attachment_ref", f"/attachments/{index}", ref) for index, ref in enumerate(attachments))
     policy_fields = [
         ("policy_id", "/policy_id", policy_id),
@@ -245,6 +270,7 @@ def replace_estimate(
     *,
     fixture_dir: str | Path,
     archive: DocumentArchive | None = None,
+    allow_scan: bool = False,
 ) -> dict:
     """Return a new Agent 1 snapshot for the same claim with a valid uploaded estimate."""
     claim_id = _string(_object(claim, "claim").get("claim_id"), "claim_id")
@@ -253,23 +279,65 @@ def replace_estimate(
         raise IntakeValidationError("invalid_input", "previous snapshot belongs to a different claim")
     if not isinstance(new_estimate, (str, Path)) or Path(new_estimate).suffix.lower() not in _ESTIMATE_SUFFIXES:
         raise IntakeValidationError("invalid_input", "replacement must be a .txt or .pdf file")
-    facts, issue = _read_estimate(claim_id, Path(fixture_dir), str(new_estimate), archive, require_complete=True)
-    if issue:
+    if allow_scan and archive is None:
+        raise IntakeValidationError("invalid_input", "scan review requires a document archive")
+    facts, issue = _read_estimate(claim_id, Path(fixture_dir), str(new_estimate), archive,
+                                  require_complete=not allow_scan)
+    if issue and (issue != "estimate_scan_only" or not allow_scan):
         raise IntakeValidationError(issue, str(new_estimate))
+    if issue:
+        facts = [fact for fact in facts if fact["attributes"]["kind"] == "estimate_document_status"]
+        issue = "estimate_ocr_unconfirmed"
+    return _replace_estimate_facts(previous, facts, issue)
 
+
+def _replace_estimate_facts(previous, facts, issue=None):
     store = deepcopy(previous)
     store["evidences"] = [
         fact
         for fact in store["evidences"]
-        if not (
-            fact["source_type"] == "pdf"
-            and fact.get("attributes", {}).get("kind") in _ESTIMATE_KINDS
-        )
+        if fact.get("attributes", {}).get("kind") not in _ESTIMATE_KINDS
     ] + facts
     consistency = store["consistency"]
     had_estimate_issue = any(issue in _ESTIMATE_ISSUES for issue in consistency["issues"])
     consistency["issues"] = [issue for issue in consistency["issues"] if issue not in _ESTIMATE_ISSUES]
-    if had_estimate_issue and consistency["status"] == "ambiguous" and not consistency["issues"]:
+    if issue:
+        consistency["issues"].append(issue)
+        consistency["status"] = "ambiguous"
+    elif had_estimate_issue and consistency["status"] == "ambiguous" and not consistency["issues"]:
         consistency["status"] = "consistent"
     validate_evidence_store(store)
     return store
+
+
+def confirm_scan(previous, submitted, pages, proposals):
+    """Create authoritative facts from explicit reviewer entries for an archived scan."""
+    if "estimate_ocr_unconfirmed" not in previous["consistency"]["issues"]:
+        raise ValueError("there is no pending scan to confirm")
+    required = {"estimate_amount", "estimate_currency", "estimate_date"}
+    if not required <= submitted.keys() or any(not str(submitted[key]).strip() for key in required):
+        raise ValueError("confirm or correct the date, amount and currency")
+    lines = [(1, 1, f'Montant total TTC: {submitted["estimate_amount"]} {submitted["estimate_currency"]}'),
+             (1, 2, f'Date du devis: {submitted["estimate_date"]}')]
+    if submitted.get("estimate_damage_area"):
+        lines.append((1, 3, f'Zone: {submitted["estimate_damage_area"]}'))
+    values = {kind: value for _, kind, value, _ in extract_estimate_fields(lines, "confirmation")}
+    if not required <= values.keys():
+        raise ValueError("enter a valid ISO date, unsigned amount and three-letter currency")
+    scan = next(fact for fact in previous["evidences"] if fact["attributes"]["kind"] == "estimate_document_status")
+    attrs = scan["attributes"]
+    facts = []
+    for kind, value in values.items():
+        page = int(pages[kind])
+        if not 1 <= page <= attrs["page_count"]:
+            raise ValueError("confirmation page is outside the archived scan")
+        proposed = proposals.get(kind)
+        facts.append(_fact(previous["claim_id"], "pdf", scan["source_ref"].rsplit("#", 1)[0] + f"#page={page}",
+                           kind, value, document_sha256=attrs["document_sha256"],
+                           document_version=attrs["document_version"], page=page, review_confirmed=True,
+                           proposed=proposed))
+    confirmation = _fact(previous["claim_id"], "form", "review#scan-confirmation", "estimate_confirmation",
+                         {fact["attributes"]["kind"]: {"value": fact["attributes"]["value"],
+                           "page": fact["attributes"]["page"]} for fact in facts},
+                         confirmed_document_version=attrs["document_version"])
+    return _replace_estimate_facts(previous, [*facts, confirmation])

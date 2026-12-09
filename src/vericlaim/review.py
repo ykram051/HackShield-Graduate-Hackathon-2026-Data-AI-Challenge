@@ -10,11 +10,14 @@ from vericlaim.decision.replay import compare_assessments
 from vericlaim.demo import FIXTURES, load_intake_cases
 from vericlaim.intake import IntakeValidationError, replace_estimate
 from vericlaim.intake.archive import DocumentArchive
+from vericlaim.intake.evidence import confirm_scan, extract_estimate_fields
+from vericlaim.intake.ocr import ocr_backend
 
 
 GRADES = ("agree", "disagree", "uncertain")
 REVIEW_CASES = ("CLM-SYN-002", "CLM-SYN-003")
 DEFAULT_OUTPUT = Path("data/raw/vericlaim-review")
+OCR_FIELDS = ("estimate_date", "estimate_amount", "estimate_currency", "estimate_damage_area")
 
 
 class ReviewSession:
@@ -61,7 +64,7 @@ class ReviewSession:
             raise ValueError("choose case 002 or 003")
         return self.cases[case_id]["history"]
 
-    def upload_bytes(self, case_id, filename, raw):
+    def upload_bytes(self, case_id, filename, raw, *, scan_engine=None, ocr_lines=None):
         history = self.history(case_id)
         current = history[-1]
         filename = Path(filename.replace("\\", "/")).name
@@ -73,12 +76,41 @@ class ReviewSession:
             try:
                 intake = replace_estimate(
                     self.cases[case_id]["claim"], filename, current["intake"], fixture_dir=temp, archive=self.archive,
+                    allow_scan=scan_engine is not None,
                 )
             except IntakeValidationError as exc:
                 if exc.code == "estimate_scan_only":
                     raise ValueError("Provide a readable repair estimate with selectable text; this PDF contains an image-only page.") from exc
                 raise
-        history.append(self._assess(intake, current["evidence_store"]))
+            candidate = None
+            if "estimate_ocr_unconfirmed" in intake["consistency"]["issues"]:
+                candidate = {"engine": scan_engine, "pages": [], "proposals": {}, "error": None}
+                try:
+                    reader = ocr_lines or ocr_backend(scan_engine)
+                    candidate["pages"].extend(reader(target))
+                except Exception as exc:
+                    candidate["error"] = f"OCR unavailable ({type(exc).__name__}). Review the archived scan and enter the fields."
+                lines = [(page["page"], n, passage) for page in candidate["pages"]
+                         for n, passage in enumerate(page["passages"], 1)]
+                candidate["proposals"] = {
+                    kind: {"value": value, **location}
+                    for _, kind, value, location in extract_estimate_fields(lines, filename)
+                }
+        entry = self._assess(intake, current["evidence_store"])
+        if candidate is not None:
+            entry["ocr"] = candidate
+        history.append(entry)
+        self._save()
+
+    def confirm_ocr(self, case_id, snapshot, submitted, pages):
+        history = self.history(case_id)
+        current = history[-1]
+        if snapshot != len(history) or "ocr" not in current:
+            raise ValueError("select the current pending scan")
+        updated = confirm_scan(current["intake"], submitted, pages, current["ocr"]["proposals"])
+        entry = self._assess(updated, current["evidence_store"])
+        entry["ocr_review_of"] = snapshot
+        history.append(entry)
         self._save()
 
     def record_earlier_incident(self, case_id, estimate_id):
@@ -109,8 +141,9 @@ class ReviewSession:
 def main():
     parser = argparse.ArgumentParser(description="Review synthetic claim snapshots.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--ocr-engine", choices=("windows", "paddle"), default="windows" if os.name == "nt" else "paddle")
     commands = parser.add_subparsers(dest="command", required=True)
-    for action in ("show", "upload", "record-earlier", "grade"):
+    for action in ("show", "upload", "record-earlier", "grade", "confirm-ocr"):
         command = commands.add_parser(action)
         command.add_argument("case", choices=("002", "003"))
         if action == "upload":
@@ -121,18 +154,25 @@ def main():
             command.add_argument("snapshot", type=int)
             command.add_argument("grade", choices=GRADES)
             command.add_argument("--note", default="")
+        elif action == "confirm-ocr":
+            command.add_argument("snapshot", type=int)
+            command.add_argument("date")
+            command.add_argument("amount")
+            command.add_argument("currency")
+            command.add_argument("--page", type=int, default=1)
+            command.add_argument("--damage-area", default="")
     serve = commands.add_parser("serve")
     serve.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     if args.command == "serve":
         from vericlaim.review_screen import serve_review
-        serve_review(args.output, args.port)
+        serve_review(args.output, args.port, scan_engine=args.ocr_engine)
         return
     session = ReviewSession(args.output)
     case_id = f"CLM-SYN-{args.case}"
     try:
         if args.command == "upload":
-            session.upload_bytes(case_id, args.estimate.name, args.estimate.read_bytes())
+            session.upload_bytes(case_id, args.estimate.name, args.estimate.read_bytes(), scan_engine=args.ocr_engine)
         elif args.command == "record-earlier":
             current = session.history(case_id)[-1]["intake"]["evidences"]
             estimate_id = args.estimate_id or next(
@@ -143,10 +183,14 @@ def main():
             session.record_earlier_incident(case_id, estimate_id)
         elif args.command == "grade":
             session.grade(case_id, args.snapshot, args.grade, args.note)
+        elif args.command == "confirm-ocr":
+            values = dict(zip(OCR_FIELDS, (args.date, args.amount, args.currency, args.damage_area)))
+            session.confirm_ocr(case_id, args.snapshot, values, dict.fromkeys(OCR_FIELDS, args.page))
     except (ValueError, OSError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps([
-        {"snapshot": i, "decision": item["decision"], "grade": item["grade"], "changes": item["changes"]}
+        {"snapshot": i, "decision": item["decision"], "grade": item["grade"], "changes": item["changes"],
+         "ocr": item.get("ocr"), "ocr_review_of": item.get("ocr_review_of")}
         for i, item in enumerate(session.history(case_id), 1)
     ], indent=2))
 

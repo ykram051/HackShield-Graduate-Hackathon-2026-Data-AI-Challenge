@@ -9,7 +9,7 @@ Run from the repository root after the [README setup](../../README.md#installati
 
 The contrast report, generated PDFs and archived sources are written under `data/raw/vericlaim-evaluation/`. The OCR run writes the three image-only PDFs, annotated page passages and scores to its output directory. The Windows baseline requires Poppler's `pdftoppm`, Windows PowerShell and the en-US Windows OCR language pack.
 
-## Contrast protocol
+## Contrast baseline before the review upgrade
 
 Each pair changes one semantic fact. The accident date and other facts are fixed within each pair. The cent and deductible pairs were reserved from rule tuning. The initial characterization expected the existing exact-equality rule to send the cent edit to fraud review. The independent clause audit set the policy expectation to automatic coverage because the single cent is treated as immaterial for this benchmark. The routing rule was kept unchanged. That difference is counted as a miss.
 
@@ -53,4 +53,27 @@ The [PP-StructureV3](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usag
 .\.venv\Scripts\python.exe -m vericlaim.evaluation ocr --ocr-engine paddle --output data/raw/vericlaim-ocr-paddle
 ```
 
-Paddle may download model weights on the first run. The offline evaluation path has no connection to automatic claim decisions. Independent vehicle-damage verification remains outside this prototype.
+Paddle may download model weights on the first run. The standalone OCR experiment scores proposals only. Independent vehicle-damage verification remains outside this prototype.
+
+## Review upgrade results
+
+The original contrast pairs were rerun as regressions after adopting the published one-cent rounding rule. This rerun measures the updated rule on known cases. It is not a fresh holdout evaluation. The prototype extracted **18/18 fields** and agreed on **6/6 decisions, routes and payouts**, including all four formerly reserved cases. The one-cent estimate stays automatic and pays €1,550.01. In case 003, unresolved document identity scores 0.80 and the related amount remains provisional. After the reviewer identifies the earlier accident, the score falls to zero and the old amount drops out of the current checks and citations.
+
+The current run took **7.36 ms mean** and **10.26 ms p95** over 60 warmed runs on Windows with Python 3.12 and pypdf 7.3.1. All **27 tests passed**, including browser OCR confirmation and the matching, conflicting and unspecified damage-area examples. In the conflict case, the test reopened both the declared front-impact field and the rear-bumper repair passage.
+
+### Reviewable OCR on the same claim
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.evaluation review-scans --ocr-engine windows --output data/raw/vericlaim-scan-review
+.\.venv\Scripts\python.exe -m vericlaim.evaluation review-scans --ocr-engine paddle --output data/raw/vericlaim-scan-review-paddle
+```
+
+Each run generates the same €4,200 estimate for case 002 as a digital PDF, a clean image-only PDF, and a downsampled, blurred, low-contrast scan. The evaluator simulates reviewer entries using the known values. It counts incorrect or missing proposals that needed correction or entry.
+
+| Document | Windows exact fields | PP-StructureV3 exact fields | Windows / Paddle entries or corrections | Before confirmation |
+| --- | ---: | ---: | ---: | --- |
+| Digital PDF | 3/3 | 3/3 | 0 / 0 | Automatic, €3,700 |
+| Clean scan | 3/3 | 3/3 | 0 / 0 | Human review, no payout |
+| Degraded scan | 0/3 | 3/3 | 3 / 0 | Human review, no payout |
+
+Neither scan passed unconfirmed date, amount, or currency to the arbiter. With either engine, both scans produced €3,700 automatic coverage after the simulated reviewer confirmed all three fields. The archive retained the original scan and preserved OCR passages in the pending snapshot. These three versions illustrate the review workflow and do not establish general OCR accuracy.

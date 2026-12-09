@@ -7,6 +7,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from unittest.mock import patch
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -78,7 +79,8 @@ class ReviewPdfTests(unittest.TestCase):
 
     def test_review_http_actions(self):
         ready = Future()
-        thread = Thread(target=serve_review, args=(self.session.root, 0), kwargs={"ready": ready.set_result}, daemon=True)
+        thread = Thread(target=serve_review, args=(self.session.root, 0),
+                        kwargs={"ready": ready.set_result, "scan_engine": "windows"}, daemon=True)
         thread.start()
         server = ready.result(timeout=5)
         self.addCleanup(thread.join, 5)
@@ -125,6 +127,25 @@ class ReviewPdfTests(unittest.TestCase):
         self.assertIn("amount is no longer compared", updated)
         self.assertIn("Provide a repair estimate for the current accident.", updated)
         self.assertEqual(ReviewSession(self.session.root).history(CASE_003)[-1]["decision"]["discrepancies"], [])
+
+        scan = self.root / "scan.pdf"
+        write_synthetic_pdf(scan, TRUTH, scan=True)
+        parts[-2] = scan.read_bytes()
+        scan_request = Request(base + "/action", data=b"".join(parts),
+                               headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        recognized = [{"page": 1, "passages": ["Montant total TTC: 4208 EUR", "Date du devis: 2026-11-21"]}]
+        with patch("vericlaim.review.ocr_backend", return_value=lambda path: recognized):
+            with urlopen(scan_request, timeout=5) as response:
+                pending = response.read().decode()
+        self.assertIn("Confirm scan fields", pending)
+        self.assertIn("4208 EUR", pending)
+        confirmed = post({
+            "action": "confirm", "case": CASE_002, "token": token, "snapshot": 3,
+            **TRUTH,
+            **{f"{kind}_page": 1 for kind in (*TRUTH, "estimate_damage_area")},
+        })
+        self.assertIn("€3,700.00", confirmed)
+        self.assertEqual(ReviewSession(self.session.root).history(CASE_002)[-1]["ocr_review_of"], 3)
 
     def test_contrast_protocol_and_ocr_scoring_stay_separate(self):
         report = run_contrasts(self.root / "eval", repeats=1)

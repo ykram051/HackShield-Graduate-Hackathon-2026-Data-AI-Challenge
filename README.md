@@ -125,7 +125,7 @@ Pour essayer le parcours dans un navigateur, demarrer le serveur local puis ouvr
 .\.venv\Scripts\python.exe -m vericlaim.review serve
 ```
 
-Les historiques et notes de revue sont ecrits dans `data/raw/vericlaim-review/`. Voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md) pour les actions CLI, les PDF et le format des citations. Voir le [rapport d'evaluation](data/synthetic-dataset/CONTRAST_EVALUATION.md) pour les contrastes, l'OCR experimental et leurs commandes.
+Les historiques et notes de revue sont ecrits dans `data/raw/vericlaim-review/`. Pour un devis scanne, le gestionnaire compare les champs OCR avec la page archivee, puis les confirme ou les corrige avant de relancer la decision. Voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md) pour les actions CLI, les PDF et le format des citations. Voir le [rapport d'evaluation](data/synthetic-dataset/CONTRAST_EVALUATION.md) pour les contrastes, les essais OCR et leurs commandes.
 
 ## Services optionnels
 

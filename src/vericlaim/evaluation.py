@@ -4,8 +4,6 @@ import math
 from copy import deepcopy
 from pathlib import Path
 from statistics import mean
-from subprocess import run
-from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from vericlaim.decision.arbiter import arbitrate
@@ -14,6 +12,7 @@ from vericlaim.demo import FIXTURES
 from vericlaim.intake import build_evidence_store
 from vericlaim.intake.archive import DocumentArchive
 from vericlaim.intake.evidence import extract_estimate_fields
+from vericlaim.intake.ocr import ocr_backend
 
 
 _FIELDS = ("estimate_date", "estimate_amount", "estimate_currency")
@@ -36,14 +35,14 @@ def _passages(truth):
     ]
 
 
-def write_synthetic_pdf(path, truth, *, scan=False, rotated=False):
+def write_synthetic_pdf(path, truth, *, scan=False, rotated=False, degraded=False):
     from reportlab.lib.utils import ImageReader
     from reportlab.pdfgen.canvas import Canvas
 
     canvas = Canvas(str(path), pagesize=(600, 420), invariant=True)
     lines = _passages(truth)
     if scan:
-        from PIL import Image, ImageDraw, ImageFont
+        from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
         image = Image.new("RGB", (1200, 840), "#f9f7ef")
         draw = ImageDraw.Draw(image)
@@ -51,6 +50,9 @@ def write_synthetic_pdf(path, truth, *, scan=False, rotated=False):
             draw.text((105, 130 + index * 95), line, font=ImageFont.load_default(size=42), fill="#17252e")
         if rotated:
             image = image.rotate(2, resample=Image.Resampling.BICUBIC, fillcolor="#eceae2")
+        if degraded:
+            image = image.resize((320, 224)).resize((1200, 840)).filter(ImageFilter.GaussianBlur(3))
+            image = Image.blend(Image.new("RGB", image.size, "#d4d1c7"), image, 0.42)
         canvas.drawImage(ImageReader(image), 0, 0, width=600, height=420)
     else:
         for index, line in enumerate(lines):
@@ -72,27 +74,7 @@ def score_ocr_pages(pages, path, truth):
 def run_ocr(output, *, engine="paddle", ocr_lines=None):
     """Score isolated OCR candidates. Never produce an EvidenceStore from OCR."""
     output.mkdir(parents=True, exist_ok=True)
-    if ocr_lines is None:
-        from paddleocr import PPStructureV3
-        pipeline = PPStructureV3(
-            device="cpu", enable_mkldnn=False, cpu_threads=2,
-            use_doc_orientation_classify=False, use_doc_unwarping=False,
-            use_textline_orientation=False, use_table_recognition=False, use_formula_recognition=False,
-            use_chart_recognition=False, use_seal_recognition=False,
-            text_detection_model_name="PP-OCRv5_mobile_det",
-            text_recognition_model_name="en_PP-OCRv5_mobile_rec",
-            layout_detection_model_name="PP-DocLayout-S",
-        )
-
-        def ocr_lines(path):
-            for index, result in enumerate(pipeline.predict(str(path)), 1):
-                payload = result.json["res"]
-                yield {
-                    "page": index if payload.get("page_index") is None else payload["page_index"] + 1,
-                    "passages": list(payload["overall_ocr_res"]["rec_texts"]),
-                    "layout_labels": [box["label"] for box in payload["layout_det_res"]["boxes"]],
-                }
-
+    ocr_lines = ocr_lines or ocr_backend(engine)
     rows = []
     for index, truth in enumerate(_SCAN_TRUTH, 1):
         path = output / f"scan-{index}.pdf"
@@ -105,21 +87,6 @@ def run_ocr(output, *, engine="paddle", ocr_lines=None):
               "field_count": len(rows) * len(_FIELDS), "automatic_decisions": False, "scans": rows}
     (output / "ocr.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
-
-
-def windows_ocr(path):
-    script = Path(__file__).resolve().parents[2] / "scripts" / "read-windows-ocr.ps1"
-    with TemporaryDirectory() as directory:
-        prefix = Path(directory) / "page"
-        run(["pdftoppm", "-r", "150", "-png", str(path), str(prefix)], check=True)
-        pages = sorted(Path(directory).glob("page-*.png"),
-                       key=lambda item: int(item.stem.rsplit("-", 1)[-1]))
-        for index, image in enumerate(pages, 1):
-            result = run(
-                ["powershell.exe", "-NoProfile", "-File", str(script), "-Image", str(image)],
-                check=True, capture_output=True, text=True,
-            )
-            yield {"page": index, "passages": json.loads(result.stdout)}
 
 
 def run_contrasts(output, repeats):
@@ -185,9 +152,50 @@ def run_contrasts(output, repeats):
     return report
 
 
+def run_scan_review(output, engine):
+    from vericlaim.review import ReviewSession
+
+    output.mkdir(parents=True, exist_ok=True)
+    truth = _SCAN_TRUTH[0]
+    case = "CLM-SYN-002"
+    rows = []
+    for name in ("digital", "clean", "degraded"):
+        path = output / f"{name}.pdf"
+        write_synthetic_pdf(path, truth, scan=name != "digital", degraded=name == "degraded")
+        session = ReviewSession(output / name)
+        session.upload_bytes(case, path.name, path.read_bytes(), scan_engine=engine)
+        pending = session.history(case)[-1]
+        extraction = (
+            {key: value["value"] for key, value in pending["ocr"]["proposals"].items()}
+            if "ocr" in pending else
+            {fact["attributes"]["kind"]: fact["attributes"]["value"] for fact in pending["intake"]["evidences"]}
+        )
+        exact = sum(extraction.get(field) == truth[field] for field in _FIELDS)
+        if name != "digital":
+            session.confirm_ocr(case, len(session.history(case)), truth, dict.fromkeys(_FIELDS, 1))
+        confirmed = session.history(case)[-1]
+        rows.append({
+            "document": name,
+            "exact_matches": exact,
+            "field_count": len(_FIELDS),
+            "corrections_or_missing_entries": len(_FIELDS) - exact if name != "digital" else 0,
+            "before_confirmation_route": pending["decision"]["route"],
+            "before_confirmation_payout": pending["decision"]["eligible_amount_eur"],
+            "unconfirmed_estimate_values_in_arbiter": any(
+                fact["attributes"]["kind"] in _FIELDS for fact in pending["evidence_store"]["evidences"]
+            ) if name != "digital" else None,
+            "final_route": confirmed["decision"]["route"],
+            "final_payout": confirmed["decision"]["eligible_amount_eur"],
+            "extracted": {field: extraction.get(field) for field in _FIELDS},
+        })
+    report = {"engine": engine, "truth": truth, "cases": rows}
+    (output / "scan-review.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description="Evaluate synthetic contrasts or OCR scans.")
-    parser.add_argument("mode", choices=("contrasts", "ocr"))
+    parser.add_argument("mode", choices=("contrasts", "ocr", "review-scans"))
     parser.add_argument("--output", type=Path, default=Path("data/raw/vericlaim-evaluation"))
     parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--ocr-engine", choices=("paddle", "windows"), default="paddle")
@@ -195,11 +203,15 @@ def main():
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
     if args.mode == "ocr":
-        report = run_ocr(args.output, engine=args.ocr_engine,
-                         ocr_lines=windows_ocr if args.ocr_engine == "windows" else None)
+        report = run_ocr(args.output, engine=args.ocr_engine)
+    elif args.mode == "review-scans":
+        report = run_scan_review(args.output, args.ocr_engine)
     else:
         report = run_contrasts(args.output, args.repeats)
-    print(json.dumps({key: value for key, value in report.items() if key not in {"cases", "scans"}}, indent=2))
+    summary = report if args.mode == "review-scans" else {
+        key: value for key, value in report.items() if key not in {"cases", "scans"}
+    }
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

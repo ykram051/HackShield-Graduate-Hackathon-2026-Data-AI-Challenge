@@ -9,6 +9,30 @@ from vericlaim.evidence_store import validate_evidence_store
 
 _HEADING = re.compile(r"## Clause (C-[0-9]+) - (.+)")
 _NO_COLLISION = re.compile(r"\b(?:without (?:an? (?:insured )?)?|no )collision\b", re.IGNORECASE)
+_DAMAGE_TERMS = {
+    "front": r"\b(?:front|avant)\b",
+    "rear": r"\b(?:rear|arrière|arriere)\b",
+    "left": r"\b(?:left|gauche)\b",
+    "right": r"\b(?:right|droit|droite)\b",
+    "side": r"\b(?:side|lateral|latéral|laterale|latérale|lateralement)\b",
+}
+
+
+def _areas(text):
+    return {area for area, pattern in _DAMAGE_TERMS.items() if re.search(pattern, text or "", re.IGNORECASE)}
+
+
+def _damage_status(declared, documented):
+    first, second = _areas(declared), _areas(documented)
+    for axis in ({"front", "rear"}, {"left", "right"}):
+        a, b = first & axis, second & axis
+        if a and b and not a & b:
+            return "conflicting"
+    if first & second or ("side" in first and second & {"left", "right"}) or (
+        "side" in second and first & {"left", "right"}
+    ):
+        return "met"
+    return "missing"
 
 
 def _derived(claim_id, kind, key, claim, attributes, *, source="contract", ref=None):
@@ -73,7 +97,8 @@ def enrich_evidence_store(
     retrieved = {}
     checks = []
 
-    def check(code, clause, status, message, facts, *, request=None, group=None, provisional=False):
+    def check(code, clause, status, message, facts, *, request=None, group=None, provisional=False,
+              classification=None):
         if clause not in retrieved:
             if clause not in clauses:
                 raise ValueError(f"synthetic policy is missing {clause}")
@@ -92,6 +117,8 @@ def enrich_evidence_store(
             "code": code, "status": status, "citations": citations, "clause_id": clause,
             "request": request, "related_group": group, "provisional": provisional,
         }
+        if classification:
+            fields["classification"] = classification
         evidence = _derived(claim_id, "decision_check", code, message, fields)
         checks.append(evidence)
         source.append(evidence)
@@ -178,6 +205,8 @@ def enrich_evidence_store(
         estimate_facts = [estimate_date, estimate_amount, currency]
         complete = all(estimate_facts) and not issue_facts
         estimate_request = (
+            "Confirm or correct the proposed estimate fields against the archived scan."
+            if "estimate_ocr_unconfirmed" in issue_codes else
             "Provide a readable repair estimate with selectable text; the supplied PDF contains an image-only page."
             if "estimate_scan_only" in issue_codes else
             "Provide a readable repair estimate for the declared accident."
@@ -193,8 +222,23 @@ def enrich_evidence_store(
                   [description, *estimate_facts, *issue_facts, *by_kind.get("estimate_document_status", []),
                    *by_kind.get("attachment_ref", [])], request=request)
         else:
-            check("repair_evidence", "C-03", "met", "An incident description and a readable estimate are available.",
-                  [description, *estimate_facts])
+            confirmation = one("estimate_confirmation")
+            message = ("The reviewer confirmed the estimate fields against the archived scan." if confirmation else
+                       "An incident description and a readable estimate are available.")
+            check("repair_evidence", "C-03", "met", message, [description, *estimate_facts, confirmation])
+
+        declared_area = one("incident_impact_location") or description
+        repair_areas = by_kind.get("estimate_damage_area", []) if complete and not earlier else []
+        damage_status = _damage_status(value(declared_area), " ".join(value(area) for area in repair_areas))
+        if damage_status == "conflicting":
+            check("damage_location", "C-01", "conflicting", "The declared impact and documented repair areas conflict.",
+                  [declared_area, *repair_areas], request="Reconcile the declared impact location with the repair area on the estimate.")
+        elif damage_status == "met":
+            check("damage_location", "C-01", "met", "The declared impact and documented repair areas are consistent.",
+                  [declared_area, *repair_areas])
+        else:
+            check("damage_location", "C-01", "missing", "Comparable impact and repair areas are unavailable.",
+                  [declared_area, *repair_areas])
 
         if complete and not earlier:
             document = estimate_date["attributes"]
@@ -205,16 +249,25 @@ def enrich_evidence_store(
                   (f'The estimate date {value(estimate_date)} precedes the declared accident date {value(incident_date)}.'
                    if date_conflict else "The estimate date was checked against the declared accident date."),
                   [estimate_date, incident_date], group=group,
+                  classification="unresolved_document_identity" if date_conflict else None,
                   request=link_request if date_conflict else None if incident_date else "Provide the declared accident date.")
             if form_amount and value(currency) == "EUR":
-                mismatch = Decimal(str(value(form_amount))) != Decimal(str(value(estimate_amount)))
-                check("estimate_amount_alignment", "C-04", "conflicting" if mismatch else "met",
-                      (f'The form reports EUR {value(form_amount)} and the estimate reports EUR {value(estimate_amount)}.'
-                       if mismatch else "The form and estimate report the same EUR amount."),
+                total = Decimal(str(value(form_amount)))
+                delta = abs(total - Decimal(str(value(estimate_amount))))
+                material = delta >= max(Decimal("50"), total * Decimal("0.05"))
+                rounding = Decimal("0") < delta <= Decimal("0.01")
+                status = "conflicting" if material else "unmet" if delta and not rounding else "met"
+                classification = ("material_amount_difference" if material else "nonmaterial_amount_difference"
+                                  if status == "unmet" else "rounding" if rounding else "equal")
+                message = (f'The form reports EUR {value(form_amount)} and the estimate reports EUR {value(estimate_amount)}.'
+                           if delta else "The form and estimate report the same EUR amount.")
+                if rounding:
+                    message += " The difference is within the one-cent rounding tolerance."
+                check("estimate_amount_alignment", "C-04", status, message,
                       [form_amount, estimate_amount, currency], group=group,
-                      provisional=mismatch and date_conflict,
-                      request=link_request if mismatch and date_conflict else
-                      "Reconcile the declared amount with the repair estimate." if mismatch else None)
+                      classification=classification, provisional=status != "met" and date_conflict,
+                      request=link_request if status != "met" and date_conflict else
+                      "Reconcile the declared amount with the repair estimate." if status != "met" else None)
             else:
                 check("estimate_amount_alignment", "C-04", "missing", "Comparable EUR amounts are unavailable.",
                       [form_amount, estimate_amount, currency], group=group,
@@ -224,7 +277,7 @@ def enrich_evidence_store(
         check("deductible_inputs", "C-05", "met" if payable_inputs else "missing",
               "The estimate and policy deductible are available in EUR." if payable_inputs else
               "A current EUR estimate and policy deductible are required to calculate payment.",
-              [estimate_amount, currency, deductible, earlier],
+              [deductible, earlier] if earlier else [estimate_amount, currency, deductible],
               request=("Confirm the deductible under the policy." if deductible is None else
                        "Provide a repair estimate for the current accident." if earlier else
                        estimate_request if not complete else
@@ -232,13 +285,24 @@ def enrich_evidence_store(
 
     conflicts = [item for item in checks if item["attributes"]["status"] == "conflicting"]
     signals = [item for item in conflicts if item["attributes"]["clause_id"] == "C-04"]
-    groups = {item["attributes"]["related_group"] for item in signals}
+    groups = {}
+    for signal in signals:
+        attrs = signal["attributes"]
+        group = groups.setdefault(attrs["related_group"], {"source": attrs["related_group"], "signals": [], "scored_signals": []})
+        group["signals"].append(attrs["code"])
+        if not attrs["provisional"]:
+            group["scored_signals"].append(attrs["code"])
     store["fraud"] = {
-        "score": 0.8 if groups else 0,
+        "score": 0.8 if any(group["scored_signals"] for group in groups.values()) else 0,
         "signals": [item["attributes"]["code"] for item in signals],
+        "groups": list(groups.values()),
+        "rationale": ("Document identity is unresolved or a material amount difference is confirmed for review. "
+                      "Related signals count once, and provisional amounts add no weight."
+                      if groups else "No unresolved document identity or material amount contradiction contributes to the score."),
     }
     issues = list(store["consistency"]["issues"])
-    issues.extend(item["attributes"]["code"] for item in checks if item["attributes"]["status"] != "met")
+    issues.extend(item["attributes"]["code"] for item in checks
+                  if item["attributes"]["status"] != "met" and item["attributes"]["request"])
     store["consistency"] = {
         "status": "inconsistent" if conflicts else "ambiguous" if issues else "consistent",
         "issues": issues,

@@ -39,6 +39,7 @@ def arbitrate(store: dict) -> dict:
             "message": fact["claim"],
             "citations": attrs["citations"].copy(),
             "clause_id": attrs["clause_id"],
+            "classification": attrs.get("classification"),
         }
 
     def payment(check):
@@ -67,7 +68,8 @@ def arbitrate(store: dict) -> dict:
 
     conflicts = [fact for fact in checks.values() if fact["attributes"]["status"] == "conflicting"]
     fraud_conflicts = [fact for fact in conflicts if fact["attributes"]["clause_id"] == "C-04"]
-    blockers = [fact for fact in checks.values() if fact["attributes"]["status"] != "met"]
+    blockers = [fact for fact in checks.values() if fact["attributes"]["status"] != "met"
+                and not (fact["attributes"]["code"] == "damage_location" and fact["attributes"]["status"] == "missing")]
     eligible = None
     if exclusion and exclusion["attributes"]["status"] == "met":
         decision, route, reasons = "not_covered", "automatic", [exclusion]
@@ -76,7 +78,9 @@ def arbitrate(store: dict) -> dict:
     elif blockers:
         decision, route, reasons = "undetermined", "human_review", blockers
     else:
-        decision, route, reasons = "covered", "automatic", [checks[code] for code in needed]
+        decision, route, reasons = "covered", "automatic", [
+            checks[code] for code in (*needed, "damage_location") if code in checks
+        ]
         eligible = payment(checks["deductible_inputs"])
 
     review_requests = []
@@ -108,6 +112,8 @@ def arbitrate(store: dict) -> dict:
         "eligible_amount_eur": eligible,
         "fraud_score": store["fraud"]["score"],
         "fraud_signals": store["fraud"]["signals"].copy(),
+        "fraud_groups": store["fraud"].get("groups", []),
+        "fraud_rationale": store["fraud"].get("rationale", ""),
         "confidence": 1.0 if route == "automatic" else 0.5,
         "needs_human_review": route != "automatic",
         "reasons": reasons,

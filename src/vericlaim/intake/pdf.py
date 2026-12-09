@@ -19,7 +19,7 @@ def extract_pdf_lines(raw: bytes):
             (page_number, line_number, passage)
             for line_number, passage in enumerate(text.splitlines(), 1)
         )
-    return lines, scans
+    return lines, scans, len(reader.pages)
 
 
 PDF_ERRORS = (PyPdfError, ValueError, TypeError, KeyError, OSError, NotImplementedError)

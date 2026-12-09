@@ -224,6 +224,18 @@
         "value": "2026-11-18",
         "document_sha256": "92a028d4da969c13fe7f24b2880703983c80af3da35ef5ca4f0f78f84ccfa191"
       }
+    },
+    {
+      "evidence_id": "ev-estimate-damage-area-446383b99be05ad162c4c9cf1053a8c8f0959f0587de7f0d57463b5187da4874",
+      "source_type": "pdf",
+      "source_ref": "../sample-claim/repair-estimate.txt#L4",
+      "claim": "estimate damage area: aile avant gauche et portiere avant gauche",
+      "confidence": 1,
+      "attributes": {
+        "kind": "estimate_damage_area",
+        "value": "aile avant gauche et portiere avant gauche",
+        "document_sha256": "92a028d4da969c13fe7f24b2880703983c80af3da35ef5ca4f0f78f84ccfa191"
+      }
     }
   ],
   "fraud": {

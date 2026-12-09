@@ -46,4 +46,18 @@ For the local browser workflow, run `python -m vericlaim.review serve` and open 
 
 ## PDF estimates
 
-Upload a text estimate or a digitally generated PDF with selectable text. PDF citations identify a one-based page and the matching extracted passage. The review screen links to the archived PDF at that page. The supported labels remain `Montant total TTC` and `Date du devis`; duplicate or unparseable fields require review. An image-only page triggers a request for a readable estimate with selectable text. Scan uploads leave the last valid snapshot intact. OCR scoring is an [offline experiment](CONTRAST_EVALUATION.md).
+Upload a text estimate or a digitally generated PDF with selectable text. PDF citations identify a one-based page and the matching extracted passage. The review screen links to the archived PDF at that page. The supported labels remain `Montant total TTC` and `Date du devis`. Duplicate or unparseable fields require review.
+
+In the interactive workflow, an image-only PDF creates a pending human-review snapshot. The screen shows the archived page beside the OCR proposals for date, amount, and currency, along with an optional repair area. Select the supporting page for each field, correct any errors, and confirm. Missing proposals can be entered from the page. The pending snapshot preserves the original OCR passages. Confirmation creates a new snapshot with the reviewed values, the supporting pages, and the reviewer confirmation evidence. The previous snapshot and the original bytes remain available. If OCR fails to run, the screen still accepts manual entries from the original page.
+
+The default OCR engine is Windows OCR on Windows and PaddleOCR elsewhere. See the [evaluation setup](CONTRAST_EVALUATION.md) for dependencies and scan fixtures. Set `--ocr-engine paddle` before `serve` or `upload` to select PP-StructureV3 on Windows. The CLI command below confirms the three core fields on page 1 of pending snapshot 2.
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.review confirm-ocr 002 2 2026-11-21 4200 EUR --page 1
+```
+
+## Discrepancies and repair area
+
+The prototype treats a difference up to one cent as rounding. Differences above one cent and below the greater of €50 or 5% of the declared amount require ordinary human reconciliation. Differences at or above that threshold enter fraud review. These thresholds are prototype choices, as the synthetic clause does not define materiality. An earlier estimate date raises document-identity review. A related amount discrepancy remains visible as provisional and adds no score while the link is unresolved. Once the reviewer confirms the estimate is for another accident, its amount is removed from the current comparison.
+
+The `C-01` checks show policy-period and collision facts separately from the damage comparison. The comparison uses the declared impact location or description and a labelled repair area or directional repair line in the estimate. Known opposing areas trigger human reconciliation with citations to both passages. An unspecified area is reported as missing and leaves other checks in control of the route. This compares the documents' descriptions. It does not establish causation or independently verify damage.
