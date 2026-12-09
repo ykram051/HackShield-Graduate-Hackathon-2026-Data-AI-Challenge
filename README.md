@@ -68,7 +68,52 @@ data/vehide/             Instructions pour le dataset image principal
 
 ## Prototype local
 
-Le prototype Python rejoue les quatre dossiers synthetiques et exporte les preuves, les decisions et les changements lors des reexamens. Voir le [guide de lancement et de revue](data/synthetic-dataset/REVIEW_REPLAY.md).
+Le prototype Python rejoue les quatre dossiers synthetiques et exporte les preuves, les decisions et les changements lors des reexamens. Les commandes suivantes s'executent dans PowerShell depuis la racine du depot, avec Python 3.10 ou plus recent.
+
+### Installation
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-intake.txt
+$env:PYTHONPATH = "src"
+```
+
+### Tests et demonstration
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m vericlaim.demo
+```
+
+La demonstration ecrit les decisions, les EvidenceStores et les comparaisons entre versions dans `data/raw/vericlaim-demo/assessments.json`. L'archive des documents originaux se trouve dans `data/raw/vericlaim-demo/documents/`.
+
+### Suivre une citation
+
+Dans `assessments.json`, choisir une decision et retrouver un identifiant de `decision.citations` dans `evidence_store.evidences` du meme instantane. `source_ref` indique la ligne du devis ou le champ JSON. `attributes.document_version` identifie le fichier archive. La commande suivante ouvre le devis cite par la decision initiale du dossier 001 et celui cite apres reexamen du dossier 002.
+
+```powershell
+@'
+import json
+from pathlib import Path
+from vericlaim.intake.archive import DocumentArchive
+
+root = Path("data/raw/vericlaim-demo")
+cases = json.loads((root / "assessments.json").read_text(encoding="utf-8"))
+archive = DocumentArchive(root / "documents")
+for case_id, snapshot_number in (("CLM-SYN-001", 1), ("CLM-SYN-002", 2)):
+    snapshot = cases[case_id][snapshot_number - 1]
+    cited = set(snapshot["decision"]["citations"])
+    fact = next(
+        f for f in snapshot["evidence_store"]["evidences"]
+        if f["evidence_id"] in cited and f["attributes"]["kind"] == "estimate_amount"
+    )
+    raw, locator = archive.reopen(fact)
+    line = raw.decode("utf-8-sig").splitlines()[int(locator[1:]) - 1]
+    print(f"{case_id} snapshot {snapshot_number}, {locator}: {line}")
+'@ | .\.venv\Scripts\python.exe -
+```
+
+Le devis initial doit afficher `1850 EUR` et le devis de remplacement `4200 EUR`. Pour les details sur les versions et le reexamen, voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md).
 
 ## Services optionnels
 
