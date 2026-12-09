@@ -115,6 +115,8 @@ for case_id, snapshot_number in (("CLM-SYN-001", 1), ("CLM-SYN-002", 2)):
 
 Le devis initial doit afficher `1850 EUR` et le devis de remplacement `4200 EUR`. Pour les details sur les versions et le reexamen, voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md).
 
+Le [rapport PDF](output/pdf/vericlaim-results.pdf) presente les resultats des quatre dossiers, des deux reexamens et de la verification des citations.
+
 ## Services optionnels
 
 Une implementation locale est acceptable. Les services suivants sont facultatifs : un fournisseur LLM, Supabase pour la persistance et Langfuse pour la tracabilite. Les equipes doivent documenter leurs choix et les limites de leur prototype.
