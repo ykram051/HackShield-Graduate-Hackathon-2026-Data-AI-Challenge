@@ -1,0 +1,258 @@
+"""Evaluate the locked synthetic holdout without supplying labels to the pipeline."""
+
+import argparse
+import json
+import math
+from collections import Counter
+from hashlib import sha256
+from importlib.metadata import version
+from pathlib import Path
+from statistics import mean
+from time import perf_counter
+
+from vericlaim.decision.arbiter import arbitrate
+from vericlaim.decision.checks import enrich_evidence_store
+from vericlaim.demo import FIXTURES
+from vericlaim.evidence_store import IntakeValidationError
+from vericlaim.intake import build_evidence_store
+from vericlaim.intake.archive import DocumentArchive
+
+
+ROOT = FIXTURES.parents[1]
+SUITE = ROOT / "data" / "synthetic-holdout"
+CLAUSES = FIXTURES / "contracts" / "auto-policy-synthetic.md"
+FIELDS = ("estimate_date", "estimate_amount", "estimate_currency")
+OUTCOMES = ("decision", "route", "payout", "error")
+STAGES = ("intake", "checks", "arbiter")
+
+
+def _digest(data):
+    return sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _verified(path, expected):
+    raw = path.read_bytes()
+    if _digest(raw) != expected:
+        raise ValueError(f"frozen input differs: {path}")
+    return raw
+
+
+def _fixture(directory, case):
+    form = case["format"]
+    if form == "missing":
+        return []
+    name = "estimate.txt" if form == "text" else "estimate.pdf"
+    path = directory / name
+    if form == "text":
+        path.write_text("\n".join(case["lines"]) + "\n", encoding="utf-8")
+    elif form == "corrupt_pdf":
+        path.write_bytes(b"Intentionally unreadable synthetic fixture.")
+    elif form in ("digital", "scan"):
+        from reportlab.lib.utils import ImageReader
+        from reportlab.pdfgen.canvas import Canvas
+
+        canvas = Canvas(str(path), pagesize=(600, 420), invariant=True)
+        if form == "digital":
+            for index, line in enumerate(case["lines"]):
+                canvas.drawString(52, 350 - index * 30, line)
+        else:
+            from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+            image = Image.new("RGB", (1200, 840), "#f9f7ef")
+            draw = ImageDraw.Draw(image)
+            for index, line in enumerate(case["lines"]):
+                draw.text((105, 130 + index * 95), line, font=ImageFont.load_default(size=42), fill="#17252e")
+            image = image.resize((320, 224)).resize((1200, 840)).filter(ImageFilter.GaussianBlur(3))
+            canvas.drawImage(ImageReader(image), 0, 0, width=600, height=420)
+        canvas.showPage()
+        canvas.save()
+    else:
+        raise ValueError(f"unsupported holdout fixture: {form}")
+    return [name]
+
+
+def _execute(case, directory, archive, clause_text, clause_version):
+    directory.mkdir(parents=True, exist_ok=True)
+    references = _fixture(directory, case)
+    claim = {
+        "claim_id": f'HOLDOUT-{case["id"]}', "policy_id": f'POL-HOLDOUT-{case["id"]}',
+        "incident": {"date": case["incident_date"], "type": case["incident_type"], "description": case["description"]},
+        "estimated_amount_eur": case["declared_amount"], "attachments": references,
+    }
+    policy = {
+        "policy_id": claim["policy_id"], "product": "synthetic-holdout",
+        "effective_from": case["effective_from"], "effective_to": case["effective_to"],
+        "coverage": case["coverage"], "deductible_eur": case["deductible"],
+    }
+    claim_version, policy_version = (archive.save(json.dumps(record, indent=2).encode()) for record in (claim, policy))
+    stages = {}
+    row = {"id": case["id"], "format": case["format"], "stages": stages, "intake_issues": [],
+           "extracted": {}, "decision_record": None, "evidence_store": None, "error_detail": None}
+    stage = "intake"
+    started = perf_counter()
+    try:
+        intake = build_evidence_store(
+            claim, policy, references, fixture_dir=directory, archive=archive,
+            claim_version=claim_version, policy_version=policy_version,
+        )
+        row["intake_issues"] = intake["consistency"]["issues"].copy()
+        row["extracted"] = {
+            attrs["kind"]: attrs["value"] for fact in intake["evidences"]
+            if (attrs := fact["attributes"])["kind"] in FIELDS
+        }
+        stages[stage] = {"status": "review_issue" if row["intake_issues"] else "ok",
+                         "ms": (perf_counter() - started) * 1000}
+        stage, started = "checks", perf_counter()
+        finding = {}
+        if case.get("finding") or case.get("dispute"):
+            by_kind = {fact["attributes"]["kind"]: fact["evidence_id"] for fact in intake["evidences"]}
+            if case.get("finding") == "earlier_incident":
+                finding["earlier_estimate_id"] = by_kind["estimate_date"]
+            if "dispute" in case:
+                finding["disputed_fact_ids"] = (by_kind[case["dispute"]],)
+        store = enrich_evidence_store(intake, clause_text, clause_version=clause_version,
+                                      clause_ref="contracts/auto-policy-synthetic.md", **finding)
+        row["evidence_store"] = store
+        stages[stage] = {"status": "ok", "ms": (perf_counter() - started) * 1000}
+        stage, started = "arbiter", perf_counter()
+        decision = arbitrate(store)
+        row["decision_record"] = decision
+        row["observed"] = {"decision": decision["decision"], "route": decision["route"],
+                           "payout": decision["eligible_amount_eur"], "error": None}
+        stages[stage] = {"status": "ok", "ms": (perf_counter() - started) * 1000}
+    except Exception as exc:
+        stages[stage] = {"status": "error", "ms": (perf_counter() - started) * 1000}
+        code = exc.code if isinstance(exc, IntakeValidationError) else type(exc).__name__
+        row["observed"] = {"decision": None, "route": "error", "payout": None, "error": code}
+        row["error_detail"] = str(exc)
+    return row
+
+
+def _score_case(row, label):
+    row["expected"] = label
+    row["outcome_mismatches"] = [key for key in OUTCOMES if row["observed"][key] != label[key]]
+    row["extraction_mismatches"] = [key for key in FIELDS if row["extracted"].get(key) != label[key]]
+    decision, store = row["decision_record"], row["evidence_store"]
+    index = {fact["evidence_id"]: fact for fact in store["evidences"]} if store else {}
+    decision_citations = decision["citations"] if decision else []
+    references = decision_citations + [
+        ref for key in ("reasons", "discrepancies", "review_requests")
+        for item in (decision[key] if decision else []) for ref in item["citations"]
+    ]
+    row["citation_references"] = len(set(references))
+    row["unresolved_citations"] = sorted(set(references) - index.keys())
+    cited_clauses = {
+        index[ref]["attributes"].get("clause_id") for ref in decision_citations if ref in index
+        and index[ref]["attributes"].get("kind") == "policy_clause"
+    }
+    row["missing_required_clauses"] = sorted(set(label["clauses"]) - cited_clauses)
+
+
+def _timing(samples):
+    if not samples:
+        return {"n": 0, "mean_ms": None, "p95_ms": None}
+    return {"n": len(samples), "mean_ms": mean(samples),
+            "p95_ms": sorted(samples)[math.ceil(0.95 * len(samples)) - 1]}
+
+
+def _aggregate(rows):
+    routes = sorted({row[key]["route"] for row in rows for key in ("expected", "observed")})
+    matrix = {gold: {actual: 0 for actual in routes} for gold in routes}
+    for row in rows:
+        matrix[row["expected"]["route"]][row["observed"]["route"]] += 1
+
+    def ratio(numerator, denominator):
+        return numerator / denominator if denominator else None
+
+    route_metrics = {}
+    for route in routes:
+        tp = matrix[route][route]
+        predicted = sum(matrix[gold][route] for gold in routes)
+        expected = sum(matrix[route].values())
+        route_metrics[route] = {"precision": ratio(tp, predicted), "recall": ratio(tp, expected),
+                                "f1": ratio(2 * tp, expected + predicted),
+                                "expected": expected, "predicted": predicted}
+    stages = {
+        name: {**_timing([row["stages"][name]["ms"] for row in rows if name in row["stages"]]),
+               "outcomes": dict(Counter(row["stages"].get(name, {}).get("status", "skipped") for row in rows))}
+        for name in STAGES
+    }
+    labelled_fields = [(row, field) for row in rows for field in FIELDS if row["expected"][field] is not None]
+    readable = [(row, field) for row, field in labelled_fields if row["format"] != "scan"]
+
+    def extraction(fields):
+        return {"exact": sum(row["extracted"].get(field) == row["expected"][field] for row, field in fields),
+                "labelled": len(fields)}
+
+    decisions = [row for row in rows if row["decision_record"]]
+    return {
+        "cases": len(rows),
+        "joint_agreement": sum(not row["outcome_mismatches"] for row in rows),
+        "decision_agreement_eligible": {
+            "exact": sum(row["observed"]["decision"] == row["expected"]["decision"]
+                         for row in rows if row["expected"]["route"] != "error"),
+            "labelled": sum(row["expected"]["route"] != "error" for row in rows),
+        },
+        "route_agreement": sum(row["observed"]["route"] == row["expected"]["route"] for row in rows),
+        "route_confusion_expected_by_observed": matrix,
+        "route_metrics": route_metrics,
+        "review_rate": ratio(sum(row["observed"]["route"] in ("human_review", "fraud_review") for row in rows), len(rows)),
+        "extraction_all_labelled_fields": extraction(labelled_fields),
+        "extraction_readable_labelled_fields": extraction(readable),
+        "unexpected_fields": sum(row["expected"][field] is None and field in row["extracted"]
+                                 for row in rows for field in FIELDS),
+        "estimate_issue_counts": dict(Counter(code for row in rows for code in row["intake_issues"])),
+        "decisions_without_valid_citations": sum(not row["citation_references"] or bool(row["unresolved_citations"])
+                                                 for row in decisions),
+        "decision_count": len(decisions),
+        "decisions_missing_required_clauses": sum(bool(row["missing_required_clauses"]) for row in decisions),
+        "review_score_counts": dict(Counter(str(row["decision_record"]["fraud_score"]) for row in decisions)),
+        "stage_metrics": stages,
+        "processing": _timing([sum(item["ms"] for item in row["stages"].values()) for row in rows]),
+    }
+
+
+def run_holdout(output):
+    lock = json.loads((SUITE / "lock.json").read_text(encoding="utf-8"))
+    for relative, digest in lock["rules"].items():
+        _verified(ROOT / relative, digest)
+    manifest = json.loads(_verified(SUITE / "inputs.json", lock["input_sha256"]))
+    cases = manifest["cases"]
+    ids = [case["id"] for case in cases]
+    if len(ids) != len(set(ids)):
+        raise ValueError("holdout case IDs must be unique")
+    output.mkdir(parents=True, exist_ok=True)
+    archive = DocumentArchive(output / "documents")
+    policy_bytes = CLAUSES.read_bytes()
+    clause_version = archive.save(policy_bytes)
+    rows = [
+        _execute({**manifest["defaults"], **case}, output / "fixtures" / case["id"], archive,
+                 policy_bytes.decode("utf-8"), clause_version)
+        for case in cases
+    ]
+    labels = json.loads(_verified(SUITE / "labels.json", lock["label_sha256"]))
+    by_id = {label[0]: dict(zip(labels["columns"], label, strict=True)) for label in labels["cases"]}
+    if set(ids) != by_id.keys() or len(by_id) != len(labels["cases"]):
+        raise ValueError("holdout labels do not match input IDs exactly")
+    for row in rows:
+        _score_case(row, by_id[row["id"]])
+    report = {"lock": lock, "pypdf_version": version("pypdf"), "metrics": _aggregate(rows), "cases": rows}
+    (output / "holdout.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=Path("data/raw/vericlaim-holdout"))
+    args = parser.parse_args()
+    report = run_holdout(args.output)
+    print(json.dumps(report["metrics"], indent=2))
+    for row in report["cases"]:
+        if row["outcome_mismatches"] or row["extraction_mismatches"] or row["missing_required_clauses"]:
+            print(f'{row["id"]}: outcome={row["outcome_mismatches"]}, fields={row["extraction_mismatches"]}, '
+                  f'missing clauses={row["missing_required_clauses"]}')
+    print(args.output / "holdout.json")
+
+
+if __name__ == "__main__":
+    main()

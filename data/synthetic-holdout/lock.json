@@ -1,0 +1,16 @@
+{
+  "baseline": "1f777dc67979480b658b82291332cf439f5cdca0",
+  "label_commit": "f70947e",
+  "rules": {
+    "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+    "src/vericlaim/intake/pdf.py": "46c0e40397daee7743e13d40079b5689ae27afc3d01a85b5bebefe5dcf31bcf3",
+    "src/vericlaim/intake/archive.py": "569446270d9c4993ac41e8ac81fdff2437161e22e8f05a7e71e4364af2c828b0",
+    "src/vericlaim/evidence_store.py": "146298c2001ee5d2bdf87db38847d3141145a36875dfcec54189d4355d3e3726",
+    "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+    "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+    "contracts/evidence-store.schema.json": "c252d4614f893ea1b71175ae8aec88ee7716b9c899d1dab1c6a9e42198d6da10",
+    "data/synthetic-dataset/contracts/auto-policy-synthetic.md": "b6cbb4cb10a143c7ccc60ef38c4979aba9ba069db5145b78f89c76cc9235aaed"
+  },
+  "input_sha256": "53da0897f44651056534d9fd817c7635c5ba3d54fa1306733406de9aa184c650",
+  "label_sha256": "10dcb8520a36d8955171aabc39abf7934085480f62e15ec53564b6554192ddfb"
+}

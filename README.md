@@ -129,6 +129,8 @@ Les historiques et notes de revue sont ecrits dans `data/raw/vericlaim-review/`.
 
 Le [laboratoire de decision](http://127.0.0.1:8765/lab) permet a l'evaluateur de modifier un seul fait a la fois sur un dossier synthetique. Il peut reculer la date du devis d'un jour, ajouter un centime ou augmenter la franchise et comparer les decisions, les paiements et les preuves. Les deux versions passent par le moteur de decision. L'experience utilise un espace temporaire et conserve l'historique de revue.
 
+Pour evaluer les regles gelees sur les 26 nouveaux cas synthetiques, executer `.\.venv\Scripts\python.exe -m vericlaim.holdout` depuis la racine du depot. Le [rapport du jeu reserve](data/synthetic-holdout/RESULTS.md) decrit les cinq ecarts, les citations verifiees et les mesures par etape.
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.
