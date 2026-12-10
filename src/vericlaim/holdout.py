@@ -8,6 +8,7 @@ from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
 from statistics import mean
+from threading import Lock
 from time import perf_counter
 
 from vericlaim.decision.arbiter import arbitrate
@@ -16,6 +17,7 @@ from vericlaim.demo import FIXTURES
 from vericlaim.evidence_store import IntakeValidationError
 from vericlaim.intake import build_evidence_store
 from vericlaim.intake.archive import DocumentArchive
+from vericlaim.orchestration import RetryableWorkerError, run_jobs
 
 
 ROOT = FIXTURES.parents[1]
@@ -24,6 +26,19 @@ CLAUSES = FIXTURES / "contracts" / "auto-policy-synthetic.md"
 FIELDS = ("estimate_date", "estimate_amount", "estimate_currency")
 OUTCOMES = ("decision", "route", "payout", "error")
 STAGES = ("intake", "checks", "arbiter")
+PARITY_FIELDS = ("observed", "decision_record", "evidence_store", "extracted", "intake_issues", "error_detail")
+
+
+class _BatchArchive(DocumentArchive):
+    """Serialize archive writes shared by the workers, using the frozen archive implementation."""
+
+    def __init__(self, root):
+        super().__init__(root)
+        self._write_lock = Lock()
+
+    def save(self, data):
+        with self._write_lock:
+            return super().save(data)
 
 
 def _digest(data):
@@ -121,6 +136,8 @@ def _execute(case, directory, archive, clause_text, clause_version):
                            "payout": decision["eligible_amount_eur"], "error": None}
         stages[stage] = {"status": "ok", "ms": (perf_counter() - started) * 1000}
     except Exception as exc:
+        if isinstance(exc, BlockingIOError) or getattr(exc, "winerror", None) == 32:
+            raise RetryableWorkerError(f"{stage}: {exc}") from exc
         stages[stage] = {"status": "error", "ms": (perf_counter() - started) * 1000}
         code = exc.code if isinstance(exc, IntakeValidationError) else type(exc).__name__
         row["observed"] = {"decision": None, "route": "error", "payout": None, "error": code}
@@ -212,31 +229,115 @@ def _aggregate(rows):
     }
 
 
-def run_holdout(output):
+def _run_batch(cases, output, policy_bytes, workers):
+    archive = _BatchArchive(output / "documents")
+    clause_version = archive.save(policy_bytes)
+    clause_text = policy_bytes.decode("utf-8")
+
+    def worker(case):
+        try:
+            return _execute(case, output / "fixtures" / case["id"], archive, clause_text, clause_version)
+        except OSError as exc:
+            if isinstance(exc, BlockingIOError) or getattr(exc, "winerror", None) == 32:
+                raise RetryableWorkerError(f"worker setup: {exc}") from exc
+            raise
+
+    start = perf_counter()
+    results = run_jobs(cases, worker, workers=workers)
+    wall_ms = (perf_counter() - start) * 1000
+    rows = []
+    for case, result in zip(cases, results, strict=True):
+        row = result.value
+        if row is None:
+            last_error = result.errors[-1]
+            row = {
+                "id": case["id"], "format": case["format"], "stages": {},
+                "intake_issues": [], "extracted": {}, "decision_record": None, "evidence_store": None,
+                "error_detail": last_error["message"],
+                "observed": {"decision": None, "route": "error", "payout": None, "error": "worker_failed"},
+            }
+        row["worker"] = {
+            "status": "failed" if result.value is None else "recovered" if result.errors else "completed",
+            "attempts": result.attempts,
+            "elapsed_ms": result.elapsed_ms,
+            "errors": list(result.errors),
+        }
+        rows.append(row)
+    return rows, {
+        "workers": workers,
+        "wall_ms": wall_ms,
+        "worker_outcomes": dict(Counter(row["worker"]["status"] for row in rows)),
+    }
+
+
+def _compare_runs(serial, parallel):
+    if [row["id"] for row in serial] != [row["id"] for row in parallel]:
+        raise ValueError("serial and parallel results must contain the same ordered case IDs")
+    mismatches = {}
+    for left, right in zip(serial, parallel, strict=True):
+        fields = [field for field in PARITY_FIELDS if left[field] != right[field]]
+        if fields:
+            mismatches[left["id"]] = fields
+    return {
+        "matches": not mismatches,
+        "cases": len(serial),
+        "fields_compared": list(PARITY_FIELDS),
+        "mismatches": mismatches,
+    }
+
+
+def _verify_archive(rows, directory):
+    archive = DocumentArchive(directory)
+    references = {}
+    for row in rows:
+        store = row["evidence_store"]
+        for fact in store["evidences"] if store else ():
+            version_id = fact.get("attributes", {}).get("document_version")
+            if version_id:
+                references.setdefault(version_id, fact)
+    errors = {}
+    for version_id, fact in references.items():
+        try:
+            archive.reopen(fact)
+        except (OSError, ValueError) as exc:
+            errors[version_id] = str(exc)
+    return {"versions": len(references), "errors": errors}
+
+
+def run_holdout(output, *, workers=1, verify_parity=False):
+    if type(workers) is not int or workers < 1 or (verify_parity and workers == 1):
+        raise ValueError("use a positive worker count, and at least two workers for parity verification")
     lock = json.loads((SUITE / "lock.json").read_text(encoding="utf-8"))
     for relative, digest in lock["rules"].items():
         _verified(ROOT / relative, digest)
     manifest = json.loads(_verified(SUITE / "inputs.json", lock["input_sha256"]))
-    cases = manifest["cases"]
+    cases = [{**manifest["defaults"], **case} for case in manifest["cases"]]
     ids = [case["id"] for case in cases]
     if len(ids) != len(set(ids)):
         raise ValueError("holdout case IDs must be unique")
     output.mkdir(parents=True, exist_ok=True)
-    archive = DocumentArchive(output / "documents")
     policy_bytes = CLAUSES.read_bytes()
-    clause_version = archive.save(policy_bytes)
-    rows = [
-        _execute({**manifest["defaults"], **case}, output / "fixtures" / case["id"], archive,
-                 policy_bytes.decode("utf-8"), clause_version)
-        for case in cases
-    ]
+    if verify_parity:
+        serial, serial_run = _run_batch(cases, output / "serial-reference", policy_bytes, 1)
+    rows, run = _run_batch(cases, output, policy_bytes, workers)
+    parity = _compare_runs(serial, rows) if verify_parity else None
+    if parity is not None:
+        parity["archives"] = {
+            "serial": _verify_archive(serial, output / "serial-reference" / "documents"),
+            "parallel": _verify_archive(rows, output / "documents"),
+        }
+        parity["matches"] &= not any(item["errors"] for item in parity["archives"].values())
     labels = json.loads(_verified(SUITE / "labels.json", lock["label_sha256"]))
     by_id = {label[0]: dict(zip(labels["columns"], label, strict=True)) for label in labels["cases"]}
     if set(ids) != by_id.keys() or len(by_id) != len(labels["cases"]):
         raise ValueError("holdout labels do not match input IDs exactly")
     for row in rows:
         _score_case(row, by_id[row["id"]])
-    report = {"lock": lock, "pypdf_version": version("pypdf"), "metrics": _aggregate(rows), "cases": rows}
+    report = {"lock": lock, "pypdf_version": version("pypdf"), "execution": run,
+              "metrics": _aggregate(rows), "cases": rows}
+    if parity is not None:
+        report["serial_reference"] = serial_run
+        report["parity"] = parity
     (output / "holdout.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
@@ -244,14 +345,26 @@ def run_holdout(output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("data/raw/vericlaim-holdout"))
+    parser.add_argument("--workers", type=int, default=1, help="Maximum number of independent claims in flight.")
+    parser.add_argument("--verify-parity", action="store_true", help="Compare with a separate serial run.")
     args = parser.parse_args()
-    report = run_holdout(args.output)
+    if args.workers < 1 or (args.verify_parity and args.workers == 1):
+        parser.error("use a positive worker count, and at least two workers for parity verification")
+    report = run_holdout(args.output, workers=args.workers, verify_parity=args.verify_parity)
     print(json.dumps(report["metrics"], indent=2))
+    print("Execution:", json.dumps(report["execution"]))
+    if args.verify_parity:
+        print("Serial reference:", json.dumps(report["serial_reference"]))
+        print("Parity:", json.dumps(report["parity"]))
     for row in report["cases"]:
         if row["outcome_mismatches"] or row["extraction_mismatches"] or row["missing_required_clauses"]:
             print(f'{row["id"]}: outcome={row["outcome_mismatches"]}, fields={row["extraction_mismatches"]}, '
                   f'missing clauses={row["missing_required_clauses"]}')
     print(args.output / "holdout.json")
+    unexpected_errors = [row for row in report["cases"]
+                         if row["observed"]["route"] == "error" and "error" in row["outcome_mismatches"]]
+    if unexpected_errors or (args.verify_parity and not report["parity"]["matches"]):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

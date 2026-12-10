@@ -71,3 +71,22 @@ One local Windows run with Python 3.12 and pypdf 7.3.1 measured **22.15 ms mean*
 | Arbiter | 25 | 0 | 0 | 1 | 1.51 ms | 2.57 ms |
 
 The only stage error was the expected invalid-calendar-date rejection. Intake review issues include three missing estimates, one unreadable PDF, one image-only PDF and four malformed estimates. The missing estimates include two mechanical cases. The supported exclusion in H07 still applies.
+
+## Parallel orchestration
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --output data/raw/vericlaim-holdout-parallel
+```
+
+The coordinator processes independent claims with a bounded thread pool. Within each claim, intake, clause and consistency checks, and arbitration run in dependency order. Archive writes are synchronized and job results retain manifest order. The runner reads the labels after both runs finish. Parity compares complete decisions and EvidenceStores, extracted values, intake issues, and error outcomes for each case. It also reopens and verifies the digest of each referenced archived version in both runs. Timings and retry metadata are excluded from parity.
+
+| Check | Four-worker verification |
+| --- | --- |
+| Serial versus parallel case parity | 26/26, zero mismatches |
+| Archived versions reopened | 72 per run, zero digest or lookup failures |
+| Agreement with the locked labels | 21/26 in both modes |
+| Batch wall time in the recorded run | 899 ms serial, 960 ms parallel |
+
+The wall times include fixture creation and worker execution. This small local run verifies overlap and deterministic results. It does not establish a throughput improvement.
+
+Fault-injection regressions verify that an unexpected permanent exception fails just its claim, a temporary exception can recover on its second attempt, and an exhausted temporary failure stops after two attempts. Failed jobs have no payout, decision record, or EvidenceStore result. The other 24 case results match their serial counterparts in the fault-injection run. A rejected form remains a validation error and does not retry. Only explicitly retryable errors, including temporary file-sharing conflicts, receive a second attempt. The tests exercise worker exceptions inside one local process.

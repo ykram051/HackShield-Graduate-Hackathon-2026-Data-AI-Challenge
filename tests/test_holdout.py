@@ -1,9 +1,11 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Barrier, Event
 from unittest.mock import patch
 
 from vericlaim import holdout
+from vericlaim.orchestration import RetryableWorkerError, run_jobs
 
 
 class HoldoutTests(unittest.TestCase):
@@ -44,3 +46,62 @@ class HoldoutTests(unittest.TestCase):
             path.write_bytes(b"allow = False\n")
             with self.assertRaisesRegex(ValueError, "frozen input differs"):
                 holdout._verified(path, expected)
+
+    def test_workers_overlap_but_results_keep_input_order(self):
+        ready = Barrier(3, timeout=5)
+        third_finished = Event()
+
+        def worker(job):
+            ready.wait()
+            if job == 3:
+                third_finished.set()
+            else:
+                self.assertTrue(third_finished.wait(timeout=5))
+            return job
+
+        results = run_jobs([1, 2, 3], worker, workers=3)
+        self.assertEqual([item.value for item in results], [1, 2, 3])
+        self.assertTrue(all(not item.errors for item in results))
+
+    def test_full_holdout_serial_parallel_parity(self):
+        with TemporaryDirectory() as directory:
+            report = holdout.run_holdout(Path(directory), workers=4, verify_parity=True)
+        self.assertTrue(report["parity"]["matches"])
+        self.assertEqual(report["parity"]["cases"], 26)
+        self.assertGreater(report["parity"]["archives"]["parallel"]["versions"], 0)
+        self.assertEqual(report["parity"]["archives"]["parallel"], report["parity"]["archives"]["serial"])
+        self.assertEqual(report["execution"]["worker_outcomes"], {"completed": 26})
+        self.assertEqual(report["metrics"]["joint_agreement"], 21)
+
+    def test_worker_faults_are_isolated_and_retry_is_bounded(self):
+        execute = holdout._execute
+        h04_retried = Event()
+
+        def faulty(case, *args):
+            if "serial-reference" not in args[0].relative_to(root).parts:
+                if case["id"] == "H03":
+                    raise RuntimeError("injected permanent worker failure")
+                if case["id"] == "H04" and not h04_retried.is_set():
+                    h04_retried.set()
+                    raise RetryableWorkerError("injected temporary worker failure")
+                if case["id"] == "H06":
+                    raise RetryableWorkerError("injected persistent temporary failure")
+            return execute(case, *args)
+
+        with TemporaryDirectory() as directory, patch.object(holdout, "_execute", side_effect=faulty):
+            root = Path(directory)
+            report = holdout.run_holdout(root, workers=4, verify_parity=True)
+        rows = {row["id"]: row for row in report["cases"]}
+        self.assertEqual(report["execution"]["worker_outcomes"], {"completed": 23, "failed": 2, "recovered": 1})
+        self.assertEqual(set(report["parity"]["mismatches"]), {"H03", "H06"})
+        self.assertEqual(rows["H03"]["worker"]["attempts"], 1)
+        self.assertEqual(rows["H04"]["worker"]["attempts"], 2)
+        self.assertEqual(rows["H06"]["worker"]["attempts"], 2)
+        for case_id in ("H03", "H06"):
+            row = rows[case_id]
+            self.assertEqual(row["observed"]["error"], "worker_failed")
+            self.assertIsNone(row["observed"]["payout"])
+            self.assertIsNone(row["decision_record"])
+            self.assertIsNone(row["evidence_store"])
+        self.assertEqual(rows["H25"]["observed"]["error"], "invalid_input")
+        self.assertEqual(rows["H25"]["worker"]["attempts"], 1)
