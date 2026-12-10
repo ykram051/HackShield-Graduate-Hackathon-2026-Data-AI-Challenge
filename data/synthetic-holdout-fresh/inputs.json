@@ -1,0 +1,38 @@
+{
+  "defaults": {
+    "incident_date": "2028-07-20",
+    "incident_type": "collision",
+    "description": "Front impact at the entrance to a loading bay.",
+    "declared_amount": 3125,
+    "effective_from": "2028-02-01",
+    "effective_to": "2028-10-31",
+    "coverage": ["collision_damage"],
+    "deductible": 400
+  },
+  "cases": [
+    {"id":"H101","format":"digital","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H102","format":"digital","incident_date":"2028-02-01","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-02-01","Zone: Front bumper"]},
+    {"id":"H103","format":"digital","incident_date":"2028-11-01","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-11-02","Zone: Front bumper"]},
+    {"id":"H104","format":"digital","incident_date":"2028-01-31","description":"Front collision. The driver reports January 31 but the site manager reports February 1; the accident date is disputed.","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-02-03","Zone: Front bumper"]},
+    {"id":"H105","format":"digital","coverage":["glass"],"lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H106","format":"digital","coverage":["theft"],"description":"Front impact. The claimant reports a pending collision endorsement and says that the supplied schedule may be incomplete.","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H107","format":"digital","coverage":["comprehensive"],"lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H108","format":"digital","coverage":[],"lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H109","format":"missing","incident_date":"2028-11-01","description":"Front impact. The renewal certificate is unavailable."},
+    {"id":"H110","format":"text","declared_amount":3105.40,"lines":["Montant total TTC: 3 105,40 €","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H111","format":"digital","declared_amount":1850.25,"lines":["Montant total TTC: 1 850.25 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H112","format":"digital","lines":["Montant total TTC: 3125 EUR","Date du devis: 23/07/2028","Zone: Front bumper"]},
+    {"id":"H113","format":"text","lines":["Montant total TTC: 3125 EUR","Date du devis: 08/09/2028","Zone: Front bumper"]},
+    {"id":"H114","format":"text","lines":["Montant total TTC: 31 25 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H115","format":"digital","lines":["Montant total TTC: 3 125 EUR","Montant total TTC: 3450 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H116","format":"digital","lines":["Montant total TTC: 7900 EUR","Date du devis: 2028-07-18","Zone: Front bumper"]},
+    {"id":"H117","format":"digital","finding":"earlier_incident","lines":["Montant total TTC: 7900 EUR","Date du devis: 2028-07-18","Zone: Rear bumper"]},
+    {"id":"H118","format":"digital","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-07-22","Zone: Rear bumper"]},
+    {"id":"H119","format":"missing"},
+    {"id":"H120","format":"digital","incident_date":"2028-09-31","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-10-02","Zone: Front bumper"]},
+    {"id":"H121","format":"text","description":"Collision on the left side while parking.","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-07-22","Zone: Right door"]},
+    {"id":"H122","format":"scan","lines":["Montant total TTC: 3125 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H123","format":"digital","lines":["Montant total TTC: 3125.000 EUR","Date du devis: 2028-07-22","Zone: Front bumper"]},
+    {"id":"H124","format":"missing","incident_type":"mechanical_failure","description":"The vehicle's cooling fan broke without a collision."}
+  ]
+}

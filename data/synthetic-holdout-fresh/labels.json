@@ -1,0 +1,29 @@
+{
+  "columns": ["id", "decision", "route", "payout", "error", "estimate_date", "estimate_amount", "estimate_currency", "clauses", "rationale"],
+  "cases": [
+    ["H101","covered","automatic",2725,null,"2028-07-22",3125,"EUR",["C-01","C-05"],"Current in-term estimate with matching damage. Deduct EUR 400."],
+    ["H102","covered","automatic",2725,null,"2028-02-01",3125,"EUR",["C-01","C-05"],"The first day of the policy term is inclusive."],
+    ["H103","not_covered","automatic",null,null,"2028-11-02",3125,"EUR",["C-01"],"The undisputed incident is after the complete policy term."],
+    ["H104","undetermined","human_review",null,null,"2028-02-03",3125,"EUR",["C-01"],"Two accounts straddle the policy start. The narrative disputes the structured accident date. Verify the date before declining."],
+    ["H105","not_covered","automatic",null,null,"2028-07-22",3125,"EUR",["C-01"],"The supplied complete schedule is glass-only and provides no collision coverage."],
+    ["H106","undetermined","human_review",null,null,"2028-07-22",3125,"EUR",["C-01"],"The form flags a possible collision endorsement and incomplete schedule. Confirm the policy record before declining."],
+    ["H107","undetermined","human_review",null,null,"2028-07-22",3125,"EUR",["C-01"],"The generic term comprehensive does not specify collision coverage."],
+    ["H108","undetermined","human_review",null,null,"2028-07-22",3125,"EUR",["C-01"],"An empty coverage schedule is incomplete for this benchmark."],
+    ["H109","undetermined","human_review",null,null,null,null,null,["C-01","C-03"],"Request the renewal certificate and the missing repair estimate. The supplied term alone is insufficient given the reported missing renewal."],
+    ["H110","covered","automatic",2705.40,null,"2028-07-22",3105.40,"EUR",["C-01","C-05"],"A narrow space groups thousands. The decimal comma and euro sign are unambiguous."],
+    ["H111","covered","automatic",1450.25,null,"2028-07-22",1850.25,"EUR",["C-01","C-05"],"The thousands space, decimal point and currency are unambiguous."],
+    ["H112","covered","automatic",2725,null,"2028-07-23",3125,"EUR",["C-01","C-05"],"Day 23 unambiguously identifies the day-first date."],
+    ["H113","undetermined","human_review",null,null,null,3125,"EUR",["C-03"],"The digit groups can be read as two valid dates without a declared locale."],
+    ["H114","undetermined","human_review",null,null,"2028-07-22",null,"EUR",["C-03"],"The digit grouping is invalid and cannot establish the total."],
+    ["H115","undetermined","human_review",null,null,"2028-07-22",null,"EUR",["C-03"],"Two labelled totals conflict; their currency agrees."],
+    ["H116","undetermined","fraud_review",null,null,"2028-07-18",7900,"EUR",["C-04"],"A predating estimate and a material amount contradiction require fraud review, with document identity first."],
+    ["H117","undetermined","human_review",null,null,"2028-07-18",7900,"EUR",["C-03"],"The reviewer identified another accident. Request a current estimate."],
+    ["H118","undetermined","human_review",null,null,"2028-07-22",3125,"EUR",["C-01"],"The rear repair conflicts with the declared front impact."],
+    ["H119","undetermined","human_review",null,null,null,null,null,["C-03"],"No repair estimate is available."],
+    ["H120",null,"error",null,"invalid_input",null,null,null,[],"The form gives a nonexistent calendar date."],
+    ["H121","undetermined","human_review",null,null,"2028-07-22",3125,"EUR",["C-01"],"The textual repair location is on the opposite side from the declared impact."],
+    ["H122","undetermined","human_review",null,null,"2028-07-22",3125,"EUR",["C-03"],"The scan has known fields but none have been confirmed by a reviewer."],
+    ["H123","covered","automatic",2725,null,"2028-07-22",3125,"EUR",["C-01","C-05"],"The extra decimal place is zero and does not change the EUR amount."],
+    ["H124","not_covered","automatic",null,null,null,null,null,["C-02"],"The explicit mechanical exclusion applies even without a quote."]
+  ]
+}
