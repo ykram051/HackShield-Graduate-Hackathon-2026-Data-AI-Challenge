@@ -1,0 +1,22 @@
+{
+  "suite": "images-fresh-v8",
+  "engines": [
+    "narrative-review-v6",
+    "image-evidence-v7",
+    "image-evidence-v8"
+  ],
+  "input_sha256": "d666a153e6e9396b69aa1ce30114fd1b4daf7cbaf275c35586f7dfdff3a2ba20",
+  "label_sha256": "68b602a336df35eeefb409c4061832f075fcb9e8f8bf4cea66cf590fc2e3d936",
+  "rules": {
+    "src/vericlaim/intake/image_match.py": "1daa1d6bc75205d6811ccafbfc8386feaafeda6d5c26c6c04b8a071ad48a641f",
+    "src/vericlaim/engines.py": "72b7a25ecd58f7f283b1a5f32471e378204afa2452231c9d4cbafc3b8f2f7a3c",
+    "src/vericlaim/image_holdout_v8.py": "03ced12950dfa9d0b85ed86938d2178de90941dc2be819ddb02f6e5a29326121",
+    "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+    "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+    "src/vericlaim/pipeline.py": "c9669fd2a59747fec77a539c469bb35a0c0834353ad45e99dfa9ad17378e5e1a",
+    "src/vericlaim/image_holdout.py": "4c42ade78e97319205c0b4141889da3293f6d13226e1effe10bab121b8c2769b",
+    "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+    "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+    "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40"
+  }
+}

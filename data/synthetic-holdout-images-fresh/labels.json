@@ -1,0 +1,409 @@
+{
+  "F01": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1850,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f01.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": "2026-09-15",
+        "reuse_of": null
+      }
+    ]
+  },
+  "F02": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1400,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f02.png",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F03": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1730,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f03.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F04": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "A C-04 contradiction (photo reuse, photo dated before the accident, or a material amount gap) requires a fraud review.",
+    "photos": [
+      {
+        "photo": "f04.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": "F02/f02.png"
+      }
+    ]
+  },
+  "F05": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1090,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f05.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F06": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1160,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f06.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F07": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 2230,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f07.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F08": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "A C-04 contradiction (photo reuse, photo dated before the accident, or a material amount gap) requires a fraud review.",
+    "photos": [
+      {
+        "photo": "f08.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": "F01/f01.jpg"
+      }
+    ]
+  },
+  "F09": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "A C-04 contradiction (photo reuse, photo dated before the accident, or a material amount gap) requires a fraud review.",
+    "photos": [
+      {
+        "photo": "f09.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": "F07/f07.jpg"
+      }
+    ]
+  },
+  "F10": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "Photos are unusable or do not show the declared damage; the damage must be confirmed before payment (C-01/C-03).",
+    "photos": [
+      {
+        "photo": "f10.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F11": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "Photos are unusable or do not show the declared damage; the damage must be confirmed before payment (C-01/C-03).",
+    "photos": [
+      {
+        "photo": "f11a.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": false,
+        "capture_date": null,
+        "reuse_of": null
+      },
+      {
+        "photo": "f11b.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": false,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F12": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1550,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f12.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F13": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "A C-04 contradiction (photo reuse, photo dated before the accident, or a material amount gap) requires a fraud review.",
+    "photos": [
+      {
+        "photo": "f13.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": "2026-08-01",
+        "reuse_of": null
+      }
+    ]
+  },
+  "F14": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1450,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f14.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": "2026-09-16",
+        "reuse_of": null
+      }
+    ]
+  },
+  "F15": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "Photos are unusable or do not show the declared damage; the damage must be confirmed before payment (C-01/C-03).",
+    "photos": [
+      {
+        "photo": "f15a.jpg",
+        "readable": false
+      },
+      {
+        "photo": "f15b.jpg",
+        "readable": false
+      }
+    ]
+  },
+  "F16": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1200,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f16.png",
+        "readable": true,
+        "analyzable": false,
+        "damage_visible": null,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F17": {
+    "decision": "not_covered",
+    "route": "automatic",
+    "payout": null,
+    "rationale": "Mechanical failure without collision is excluded by C-02.",
+    "photos": [
+      {
+        "photo": "f17.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F18": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1630,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f18a.png",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      },
+      {
+        "photo": "f18b.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": false,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F19": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "A C-04 contradiction (photo reuse, photo dated before the accident, or a material amount gap) requires a fraud review.",
+    "photos": [
+      {
+        "photo": "f19.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F20": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "A C-04 contradiction (photo reuse, photo dated before the accident, or a material amount gap) requires a fraud review.",
+    "photos": [
+      {
+        "photo": "f20.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": "F05/f05.jpg"
+      }
+    ]
+  },
+  "F21": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1000,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": []
+  },
+  "F22": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 2200,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f22.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F23": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1900,
+    "rationale": "Photos and estimate support the declared collision; C-01 and C-05 apply.",
+    "photos": [
+      {
+        "photo": "f23a.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      },
+      {
+        "photo": "f23b.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "F24": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "Photos are unusable or do not show the declared damage; the damage must be confirmed before payment (C-01/C-03).",
+    "photos": [
+      {
+        "photo": "f24a.jpg",
+        "readable": true,
+        "analyzable": false,
+        "damage_visible": null,
+        "capture_date": null,
+        "reuse_of": null
+      },
+      {
+        "photo": "f24b.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": false,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  }
+}

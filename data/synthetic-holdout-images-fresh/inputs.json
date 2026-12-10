@@ -1,0 +1,791 @@
+{
+  "suite": "images-fresh-v8",
+  "submission_order": "cases are submitted in list order; photo history accumulates across cases",
+  "cases": [
+    {
+      "id": "F01",
+      "description": "Frontal collision with a parked van.",
+      "estimate": {
+        "amount": 2100,
+        "date": "2026-09-17",
+        "zone": "Front bumper replacement"
+      },
+      "declared": 2100,
+      "photos": [
+        {
+          "name": "f01.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "exif_date": "2026-09-15"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F02",
+      "description": "Hit from behind at a toll booth.",
+      "estimate": {
+        "amount": 1650,
+        "date": "2026-09-17",
+        "zone": "Rear bumper repair"
+      },
+      "declared": 1650,
+      "photos": [
+        {
+          "name": "f02.png",
+          "format": "png",
+          "view": "rear",
+          "damages": [
+            {
+              "class": "tray_son"
+            }
+          ],
+          "annotation": "vehide"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F03",
+      "description": "Front collision on a slip road.",
+      "estimate": {
+        "amount": 1980,
+        "date": "2026-09-17",
+        "zone": "Front bumper repair"
+      },
+      "declared": 1980,
+      "photos": [
+        {
+          "name": "f03.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#7a2e2e",
+          "background": "#e3dccb"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F04",
+      "description": "Rear impact while queuing.",
+      "estimate": {
+        "amount": 1720,
+        "date": "2026-09-17",
+        "zone": "Rear bumper repair"
+      },
+      "declared": 1720,
+      "photos": [
+        {
+          "name": "f04.jpg",
+          "format": "jpeg",
+          "view": "rear",
+          "damages": [],
+          "annotation": "vehide",
+          "copy_of": "F02/f02.png",
+          "transform": "brightness:1.08"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F05",
+      "description": "Struck on the left side by a scooter.",
+      "estimate": {
+        "amount": 1340,
+        "date": "2026-09-17",
+        "zone": "Left door repair"
+      },
+      "declared": 1340,
+      "photos": [
+        {
+          "name": "f05.jpg",
+          "format": "jpeg",
+          "view": "left side",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F06",
+      "description": "Left side impact in a narrow lane.",
+      "estimate": {
+        "amount": 1410,
+        "date": "2026-09-17",
+        "zone": "Left door repair"
+      },
+      "declared": 1410,
+      "photos": [
+        {
+          "name": "f06.jpg",
+          "format": "jpeg",
+          "view": "left side",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#2f5d3a",
+          "background": "#d8e6d0"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F07",
+      "description": "Collision on the right side at a junction.",
+      "estimate": {
+        "amount": 2480,
+        "date": "2026-09-17",
+        "zone": "Right lamp replacement"
+      },
+      "declared": 2480,
+      "photos": [
+        {
+          "name": "f07.jpg",
+          "format": "jpeg",
+          "view": "right side",
+          "damages": [
+            {
+              "class": "be_den"
+            }
+          ],
+          "annotation": "vehide"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F08",
+      "description": "Front impact with a gate.",
+      "estimate": {
+        "amount": 2050,
+        "date": "2026-09-17",
+        "zone": "Front bumper repair"
+      },
+      "declared": 2050,
+      "photos": [
+        {
+          "name": "f08.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [],
+          "annotation": "vehide",
+          "copy_of": "F01/f01.jpg",
+          "transform": "resize-recompress:0.6"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F09",
+      "description": "Right side collision with a bin lorry.",
+      "estimate": {
+        "amount": 2390,
+        "date": "2026-09-17",
+        "zone": "Right lamp replacement"
+      },
+      "declared": 2390,
+      "photos": [
+        {
+          "name": "f09.jpg",
+          "format": "jpeg",
+          "view": "right side",
+          "damages": [],
+          "annotation": "vehide",
+          "copy_of": "F07/f07.jpg",
+          "transform": "crop:0.01"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F10",
+      "description": "Rear-end collision at traffic lights.",
+      "estimate": {
+        "amount": 1900,
+        "date": "2026-09-17",
+        "zone": "Rear bumper repair"
+      },
+      "declared": 1900,
+      "photos": [
+        {
+          "name": "f10.jpg",
+          "format": "jpeg",
+          "view": "left side",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F11",
+      "description": "Front impact at walking pace.",
+      "estimate": {
+        "amount": 1550,
+        "date": "2026-09-17",
+        "zone": "Front bumper repair"
+      },
+      "declared": 1550,
+      "photos": [
+        {
+          "name": "f11a.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [],
+          "annotation": "vehide"
+        },
+        {
+          "name": "f11b.jpg",
+          "format": "jpeg",
+          "view": "rear",
+          "damages": [],
+          "annotation": "vehide"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F12",
+      "description": "Side swipe on the motorway.",
+      "estimate": {
+        "amount": 1800,
+        "date": "2026-09-17",
+        "zone": "Left door repair"
+      },
+      "declared": 1800,
+      "photos": [
+        {
+          "name": "f12.jpg",
+          "format": "jpeg",
+          "view": "left side",
+          "damages": [
+            {
+              "class": "tray_son"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#3d3d70"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F13",
+      "description": "Rear collision in a supermarket car park.",
+      "estimate": {
+        "amount": 1600,
+        "date": "2026-09-17",
+        "zone": "Rear bumper repair"
+      },
+      "declared": 1600,
+      "photos": [
+        {
+          "name": "f13.jpg",
+          "format": "jpeg",
+          "view": "rear",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "exif_date": "2026-08-01",
+          "car": "#6b6b6b"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F14",
+      "description": "Front impact with a barrier.",
+      "estimate": {
+        "amount": 1700,
+        "date": "2026-09-17",
+        "zone": "Front bumper repair"
+      },
+      "declared": 1700,
+      "photos": [
+        {
+          "name": "f14.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "exif_date": "2026-09-16",
+          "car": "#c9a227"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F15",
+      "description": "Front collision on a roundabout.",
+      "estimate": {
+        "amount": 2200,
+        "date": "2026-09-17",
+        "zone": "Front bumper repair"
+      },
+      "declared": 2200,
+      "photos": [
+        {
+          "name": "f15a.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "corrupt": true
+        },
+        {
+          "name": "f15b.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "corrupt": true
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F16",
+      "description": "Front impact against a wall.",
+      "estimate": {
+        "amount": 1450,
+        "date": "2026-09-17",
+        "zone": "Front bumper repair"
+      },
+      "declared": 1450,
+      "photos": [
+        {
+          "name": "f16.png",
+          "format": "png",
+          "view": "front",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "none",
+          "car": "#8c4fa0"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F17",
+      "description": "Engine failure without a collision.",
+      "estimate": {
+        "amount": 3600,
+        "date": "2026-09-17",
+        "zone": "Engine repair"
+      },
+      "declared": 3600,
+      "photos": [
+        {
+          "name": "f17.jpg",
+          "format": "jpeg",
+          "view": "rear",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#406080"
+        }
+      ],
+      "incident_type": "mechanical_failure",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F18",
+      "description": "Front collision with a cyclist barrier.",
+      "estimate": {
+        "amount": 1880,
+        "date": "2026-09-17",
+        "zone": "Front bumper repair"
+      },
+      "declared": 1880,
+      "photos": [
+        {
+          "name": "f18a.png",
+          "format": "png",
+          "view": "front",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "via",
+          "car": "#b04a1c"
+        },
+        {
+          "name": "f18b.jpg",
+          "format": "jpeg",
+          "view": "right side",
+          "damages": [],
+          "annotation": "vehide",
+          "car": "#b04a1c"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F19",
+      "description": "Rear impact on a bridge.",
+      "estimate": {
+        "amount": 2600,
+        "date": "2026-09-17",
+        "zone": "Rear bumper repair"
+      },
+      "declared": 2000,
+      "photos": [
+        {
+          "name": "f19.jpg",
+          "format": "jpeg",
+          "view": "rear",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#55707a"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F20",
+      "description": "Left side impact from a reversing car.",
+      "estimate": {
+        "amount": 1360,
+        "date": "2026-09-17",
+        "zone": "Left door repair"
+      },
+      "declared": 1360,
+      "photos": [
+        {
+          "name": "f20.jpg",
+          "format": "jpeg",
+          "view": "left side",
+          "damages": [],
+          "annotation": "vehide",
+          "copy_of": "F05/f05.jpg"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F21",
+      "description": "Front impact during parking.",
+      "estimate": {
+        "amount": 1250,
+        "date": "2026-09-17",
+        "zone": "Front bumper repair"
+      },
+      "declared": 1250,
+      "photos": [],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F22",
+      "description": "Right side collision in a car wash.",
+      "estimate": {
+        "amount": 2450,
+        "date": "2026-09-17",
+        "zone": "Right lamp replacement"
+      },
+      "declared": 2450,
+      "photos": [
+        {
+          "name": "f22.jpg",
+          "format": "jpeg",
+          "view": "right side",
+          "damages": [
+            {
+              "class": "be_den"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#1f6f8b",
+          "background": "#e8d9e3"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F23",
+      "description": "Rear impact from a taxi.",
+      "estimate": {
+        "amount": 2150,
+        "date": "2026-09-17",
+        "zone": "Rear bumper repair"
+      },
+      "declared": 2150,
+      "photos": [
+        {
+          "name": "f23a.jpg",
+          "format": "jpeg",
+          "view": "rear",
+          "damages": [
+            {
+              "class": "mop_lom"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#704214"
+        },
+        {
+          "name": "f23b.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [
+            {
+              "class": "tray_son"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#704214"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    },
+    {
+      "id": "F24",
+      "description": "Left side impact from a shopping trolley.",
+      "estimate": {
+        "amount": 900,
+        "date": "2026-09-17",
+        "zone": "Left door repair"
+      },
+      "declared": 900,
+      "photos": [
+        {
+          "name": "f24a.jpg",
+          "format": "jpeg",
+          "view": "front",
+          "damages": [
+            {
+              "class": "unknown_xyz"
+            }
+          ],
+          "annotation": "vehide",
+          "car": "#999999"
+        },
+        {
+          "name": "f24b.jpg",
+          "format": "jpeg",
+          "view": "left side",
+          "damages": [],
+          "annotation": "vehide",
+          "car": "#999999"
+        }
+      ],
+      "incident_type": "collision",
+      "incident_date": "2026-09-15",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "coverage": [
+        "collision_damage"
+      ],
+      "deductible": 250
+    }
+  ]
+}

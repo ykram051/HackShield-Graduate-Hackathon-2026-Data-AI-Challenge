@@ -5,7 +5,9 @@ from pathlib import Path
 from vericlaim.decision.replay import compare_assessments
 from vericlaim.intake import replace_estimate
 from vericlaim.intake.archive import DocumentArchive
-from vericlaim.pipeline import DEFAULT_ENGINE, ENGINES, assess, engine_version, intake as run_intake
+from vericlaim.engines import ENGINES, assess, engine_version, intake as run_intake, new_history
+
+DEFAULT_ENGINE = "base"
 
 
 FIXTURES = Path(__file__).resolve().parents[2] / "data" / "synthetic-dataset"
@@ -51,8 +53,6 @@ def _changes(before, after, decisions):
 
 
 def run_demo(output: Path, engine: str = DEFAULT_ENGINE) -> dict:
-    from vericlaim.intake.images import ImageHistory
-
     version = engine_version(engine)
     archive = DocumentArchive(output / "documents")
     policy_path = FIXTURES / "contracts" / "auto-policy-synthetic.md"
@@ -63,7 +63,7 @@ def run_demo(output: Path, engine: str = DEFAULT_ENGINE) -> dict:
         "clause_version": archive.save(policy_bytes),
     }
     cases = {}
-    for claim, intake in load_intake_cases(FIXTURES, archive, engine, ImageHistory()):
+    for claim, intake in load_intake_cases(FIXTURES, archive, engine, new_history(engine)):
         store, decision, _ = assess(intake, policy_text, engine=engine, **clause_options)
         history = [{"engine": version, "evidence_store": store, "decision": decision}]
         if claim["claim_id"] == "CLM-SYN-002":
