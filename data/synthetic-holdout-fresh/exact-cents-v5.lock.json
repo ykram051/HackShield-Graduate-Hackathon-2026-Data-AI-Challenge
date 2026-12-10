@@ -1,0 +1,10 @@
+{
+  "parent_lock_sha256": "558bb129a96e2864a87fb88863f734977a1d24afde97a052e5ead59eb327a639",
+  "variant": {
+    "parser": "locale-v3",
+    "coverage_rule": "guarded-exclusion-v4"
+  },
+  "rules": {
+    "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81"
+  }
+}
