@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from secrets import token_urlsafe
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from vericlaim.evaluation_dashboard import DEFAULT_EVALUATION, render_evaluation, reopen_evaluation_source
 from vericlaim.review import GRADES, OCR_FIELDS, REVIEW_CASES, ReviewSession
 
 
@@ -111,7 +112,7 @@ def render_review(session, case_id, token, error=""):
         f'<a href="/?case={item}"{" aria-current=page" if item == case_id else ""}>Case {item[-3:]}</a>'
         for item in REVIEW_CASES
     )
-    navigation += ' <a href="/lab">Decision lab</a>'
+    navigation += ' <a href="/lab">Decision lab</a> <a href="/evaluation">Evaluation</a>'
     cards = ""
     if len(history) > 1:
         cards += _card(case_id, len(history) - 1, history[-2], "Previous decision", token)
@@ -171,8 +172,9 @@ def render_review(session, case_id, token, error=""):
     )
 
 
-def serve_review(root, port, *, ready=None, scan_engine=None):
+def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=None):
     token = token_urlsafe(32)
+    evaluation = evaluation_output if evaluation_output is not None else DEFAULT_EVALUATION
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
@@ -189,6 +191,23 @@ def serve_review(root, port, *, ready=None, scan_engine=None):
             url = urlsplit(self.path)
             query = {key: values[0] for key, values in parse_qs(url.query).items()}
             case_id = query.get("case", REVIEW_CASES[0])
+            if url.path == "/evaluation":
+                try:
+                    page = render_evaluation(evaluation, _STYLE, selected=query.get("filter", "all"),
+                                             case_id=query.get("case"))
+                except ValueError:
+                    self.send_error(404, "Unknown evaluation case or filter")
+                    return
+                self.respond(page.encode())
+                return
+            if url.path == "/evaluation/source":
+                try:
+                    raw, mime = reopen_evaluation_source(evaluation, query["run"], query["case"], query["id"])
+                except (KeyError, OSError, ValueError):
+                    self.send_error(404, "Evaluation source unavailable")
+                    return
+                self.respond(raw, mime=mime)
+                return
             if url.path == "/lab":
                 from vericlaim.decision_lab import render_lab
                 try:

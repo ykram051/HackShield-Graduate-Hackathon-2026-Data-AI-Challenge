@@ -3,13 +3,16 @@
 import argparse
 import json
 import math
+import os
 from collections import Counter
 from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
 from statistics import mean
+from tempfile import NamedTemporaryFile
 from threading import Lock
 from time import perf_counter
+from uuid import uuid4
 
 from vericlaim.decision.arbiter import arbitrate
 from vericlaim.decision.checks import enrich_evidence_store
@@ -26,7 +29,7 @@ CLAUSES = FIXTURES / "contracts" / "auto-policy-synthetic.md"
 FIELDS = ("estimate_date", "estimate_amount", "estimate_currency")
 OUTCOMES = ("decision", "route", "payout", "error")
 STAGES = ("intake", "checks", "arbiter")
-PARITY_FIELDS = ("observed", "decision_record", "evidence_store", "extracted", "intake_issues", "error_detail")
+PARITY_FIELDS = ("observed", "decision_record", "evidence_store", "extracted", "intake_issues", "error_detail", "fixture")
 
 
 class _BatchArchive(DocumentArchive):
@@ -102,7 +105,9 @@ def _execute(case, directory, archive, clause_text, clause_version):
     claim_version, policy_version = (archive.save(json.dumps(record, indent=2).encode()) for record in (claim, policy))
     stages = {}
     row = {"id": case["id"], "format": case["format"], "stages": stages, "intake_issues": [],
-           "extracted": {}, "decision_record": None, "evidence_store": None, "error_detail": None}
+           "extracted": {}, "decision_record": None, "evidence_store": None, "error_detail": None,
+           "fixture": {"file": references[0], "sha256": sha256((directory / references[0]).read_bytes()).hexdigest(),
+                       "passages": case.get("lines", [])} if references else None}
     stage = "intake"
     started = perf_counter()
     try:
@@ -252,7 +257,7 @@ def _run_batch(cases, output, policy_bytes, workers):
             last_error = result.errors[-1]
             row = {
                 "id": case["id"], "format": case["format"], "stages": {},
-                "intake_issues": [], "extracted": {}, "decision_record": None, "evidence_store": None,
+                "intake_issues": [], "extracted": {}, "decision_record": None, "evidence_store": None, "fixture": None,
                 "error_detail": last_error["message"],
                 "observed": {"decision": None, "route": "error", "payout": None, "error": "worker_failed"},
             }
@@ -304,6 +309,17 @@ def _verify_archive(rows, directory):
     return {"versions": len(references), "errors": errors}
 
 
+def _write_report(path, report):
+    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        staged = Path(stream.name)
+        try:
+            stream.write((json.dumps(report, indent=2) + "\n").encode("utf-8"))
+            stream.close()
+            os.replace(staged, path)
+        finally:
+            staged.unlink(missing_ok=True)
+
+
 def run_holdout(output, *, workers=1, verify_parity=False):
     if type(workers) is not int or workers < 1 or (verify_parity and workers == 1):
         raise ValueError("use a positive worker count, and at least two workers for parity verification")
@@ -336,9 +352,17 @@ def run_holdout(output, *, workers=1, verify_parity=False):
     report = {"lock": lock, "pypdf_version": version("pypdf"), "execution": run,
               "metrics": _aggregate(rows), "cases": rows}
     if parity is not None:
+        pair_id = uuid4().hex
         report["serial_reference"] = serial_run
         report["parity"] = parity
-    (output / "holdout.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        report["pair_id"] = pair_id
+        for row in serial:
+            _score_case(row, by_id[row["id"]])
+        _write_report(output / "serial-reference" / "holdout.json", {
+            "lock": lock, "pypdf_version": report["pypdf_version"], "execution": serial_run,
+            "metrics": _aggregate(serial), "cases": serial, "pair_id": pair_id,
+        })
+    _write_report(output / "holdout.json", report)
     return report
 
 

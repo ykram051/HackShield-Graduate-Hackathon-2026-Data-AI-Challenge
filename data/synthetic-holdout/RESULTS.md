@@ -90,3 +90,9 @@ The coordinator processes independent claims with a bounded thread pool. Within 
 The wall times include fixture creation and worker execution. This small local run verifies overlap and deterministic results. It does not establish a throughput improvement.
 
 Fault-injection regressions verify that an unexpected permanent exception fails just its claim, a temporary exception can recover on its second attempt, and an exhausted temporary failure stops after two attempts. Failed jobs have no payout, decision record, or EvidenceStore result. The other 24 case results match their serial counterparts in the fault-injection run. A rejected form remains a validation error and does not retry. Only explicitly retryable errors, including temporary file-sharing conflicts, receive a second attempt. The tests exercise worker exceptions inside one local process.
+
+## Evaluation dashboard
+
+Run the paired command above, then start `python -m vericlaim.review serve` and open [Evaluation](http://127.0.0.1:8765/evaluation). The dashboard reads `holdout.json` and `serial-reference/holdout.json` from that output directory. Reports carry a shared run ID and the same rule lock. A mismatched or missing pair shows setup instructions. The serial and parallel archives remain separate so that both copies of a cited page can be opened and checked.
+
+Select **Outcome misses**, **Extraction misses**, **Citation gaps**, or **Worker faults** to narrow the case list. Case details show the reference rationale, expected and extracted fields, the exact synthetic input, both decisions, each stage's status and timing, and archived evidence links. The fixture and evidence downloads verify their recorded SHA-256. The dashboard only reads existing reports and does not evaluate, revise, or publish cases.

@@ -212,10 +212,11 @@ def main():
             command.add_argument("--damage-area", default="")
     serve = commands.add_parser("serve")
     serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--evaluation-output", type=Path, help="Directory containing the paired holdout reports.")
     args = parser.parse_args()
     if args.command == "serve":
         from vericlaim.review_screen import serve_review
-        serve_review(args.output, args.port, scan_engine=args.ocr_engine)
+        serve_review(args.output, args.port, scan_engine=args.ocr_engine, evaluation_output=args.evaluation_output)
         return
     case_id = f"CLM-SYN-{args.case}"
     try:

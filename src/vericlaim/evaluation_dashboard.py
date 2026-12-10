@@ -1,0 +1,275 @@
+"""Read-only evaluation views and archived-source lookup for paired holdout runs."""
+
+import json
+import re
+from hashlib import sha256
+from html import escape
+from pathlib import Path
+from urllib.parse import urlencode
+
+from vericlaim.intake.archive import DocumentArchive
+
+
+DEFAULT_EVALUATION = Path("data/raw/vericlaim-holdout-parallel")
+_FILTERS = {
+    "all": "All cases", "outcomes": "Outcome misses", "extraction": "Extraction misses",
+    "citations": "Citation gaps", "workers": "Worker faults",
+}
+_STYLE = """
+main.dashboard{max-width:1280px} .dashboard header{flex-wrap:wrap}
+.dashboard nav{flex-wrap:wrap}
+.dashboard .intro{background:#142b3d;color:white;border:0;padding:24px}
+.dashboard .intro p{color:#c7dce6;margin-bottom:0}.dashboard .intro h1{margin-bottom:4px}
+.dashboard table{width:100%;border-collapse:collapse}
+.dashboard th,.dashboard td{padding:8px 11px;border-bottom:1px solid #e0e8ed;text-align:left;vertical-align:top}
+.dashboard th{color:#405e70;font-size:14px}.dashboard td.number{font-variant-numeric:tabular-nums}
+.dashboard .scroll{overflow-x:auto}.dashboard .flag-row{background:#fff7e5}
+.dashboard .filters{gap:8px;margin:8px 0 12px}
+.dashboard .filters a{border:1px solid #d8e2e9;border-radius:6px;padding:5px 9px}
+.dashboard .filters a[aria-current=page]{background:#e4f4ef}
+.dashboard .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.dashboard .metric{border:1px solid #d8e2e9;border-radius:8px;padding:12px;margin:0}
+.dashboard .metric strong{display:block;font-size:25px;color:#07685e}
+.dashboard .matrix td.diagonal{background:#e4f4ef}.dashboard .matrix td.cross{background:#fff2d2}
+.dashboard .evidence li{overflow-wrap:anywhere}.dashboard code{font-size:.86em;overflow-wrap:anywhere}
+"""
+
+
+class ReportUnavailable(ValueError):
+    """The dashboard requires a complete serial/parallel pair."""
+
+
+def _read_pair(root):
+    try:
+        parallel = json.loads((root / "holdout.json").read_bytes())
+        serial = json.loads((root / "serial-reference" / "holdout.json").read_bytes())
+    except (OSError, ValueError) as exc:
+        raise ReportUnavailable("Generate both runs with --workers 4 --verify-parity.") from exc
+    if (not isinstance(parallel, dict) or not isinstance(serial, dict) or not parallel.get("pair_id")
+            or parallel["pair_id"] != serial.get("pair_id") or parallel.get("lock") != serial.get("lock")):
+        raise ReportUnavailable("The reports are from different runs. Generate a new pair together.")
+    return serial, parallel
+
+
+def _text(value):
+    return escape(str(value))
+
+
+def _value(value):
+    return "—" if value is None else _text(value)
+
+
+def _duration(value):
+    return "—" if value is None else f"{value:,.2f} ms"
+
+
+def _case_url(case_id, selected):
+    return "/evaluation?" + urlencode({"case": case_id, "filter": selected})
+
+
+def _source_url(mode, case_id, evidence):
+    href = "/evaluation/source?" + urlencode({"run": mode, "case": case_id, "id": evidence["evidence_id"]})
+    page = evidence["attributes"].get("page")
+    if page:
+        href += f"#page={page}"
+    return escape(href)
+
+
+def reopen_evaluation_source(root, mode, case_id, evidence_id):
+    if mode not in ("serial", "parallel"):
+        raise ValueError("unknown run")
+    serial, parallel = _read_pair(root)
+    report = serial if mode == "serial" else parallel
+    row = next((case for case in report["cases"] if case["id"] == case_id), None)
+    archive_dir = root / "serial-reference" if mode == "serial" else root
+    if evidence_id == "fixture" and row and row.get("fixture"):
+        fixture = row["fixture"]
+        if re.fullmatch(r"H[0-9]+", case_id) is None or fixture["file"] not in ("estimate.pdf", "estimate.txt"):
+            raise ValueError("unknown fixture")
+        raw = (archive_dir / "fixtures" / case_id / fixture["file"]).read_bytes()
+        if sha256(raw).hexdigest() != fixture["sha256"]:
+            raise ValueError("fixture differs from the recorded version")
+        if row["format"] == "corrupt_pdf":
+            return raw, "application/octet-stream"
+        return raw, "application/pdf" if fixture["file"].endswith(".pdf") else "text/plain; charset=utf-8"
+    store = row.get("evidence_store") if row else None
+    evidence = next((item for item in store["evidences"] if item["evidence_id"] == evidence_id), None) if store else None
+    if evidence is None:
+        raise ValueError("unknown evidence")
+    raw, _ = DocumentArchive(archive_dir / "documents").reopen(evidence)
+    name = evidence["source_ref"].rsplit("#", 1)[0].lower()
+    return raw, "application/pdf" if name.endswith(".pdf") else "text/plain; charset=utf-8"
+
+
+def _table(headings, rows, css_class=""):
+    heads = "".join(f"<th scope='col'>{_text(title)}</th>" for title in headings)
+    return f'<div class="scroll"><table class="{css_class}"><thead><tr>{heads}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+
+
+def _summary(serial, parallel):
+    left, right = serial["metrics"], parallel["metrics"]
+    parity = parallel["parity"]
+    archive = parity["archives"]["parallel"]
+    fields = right["extraction_readable_labelled_fields"]
+    cards = (
+        ("Joint agreement", f'{right["joint_agreement"]}/{right["cases"]}'),
+        ("Serial / parallel parity", f'{parity["cases"] - len(parity["mismatches"])}/{parity["cases"]} case matches'),
+        ("Readable extraction", f'{fields["exact"]}/{fields["labelled"]} exact'),
+        ("Archive verification", f'{archive["versions"] - len(archive["errors"])}/{archive["versions"]} versions'),
+    )
+    metrics = "".join(
+        f'<div class="metric"><span class="detail">{name}</span><strong>{value}</strong></div>' for name, value in cards
+    )
+    rows = [
+        ("Workers", serial["execution"]["workers"], parallel["execution"]["workers"]),
+        ("Batch wall time", _duration(serial["execution"]["wall_ms"]), _duration(parallel["execution"]["wall_ms"])),
+        ("Case processing p95", _duration(left["processing"]["p95_ms"]), _duration(right["processing"]["p95_ms"])),
+        *((f"{stage.capitalize()} p95", _duration(left["stage_metrics"][stage]["p95_ms"]),
+           _duration(info["p95_ms"])) for stage, info in right["stage_metrics"].items()),
+        ("Decisions without valid citations", left["decisions_without_valid_citations"], right["decisions_without_valid_citations"]),
+    ]
+    timing = _table(("Run measure", "Serial", "Parallel"), [
+        f"<tr><th scope='row'>{_text(name)}</th><td class='number'>{a}</td><td class='number'>{b}</td></tr>"
+        for name, a, b in rows
+    ])
+    matrix = right["route_confusion_expected_by_observed"]
+    columns = list(matrix)
+    confusion = _table(("Expected ↓ / observed →", *(item.replace("_", " ") for item in columns)), [
+        f"<tr><th scope='row'>{_text(actual.replace('_', ' '))}</th>" + "".join(
+            f'<td class="number {"diagonal" if actual == predicted else "cross" if counts[predicted] else ""}">'
+            f'{counts[predicted]}</td>' for predicted in columns
+        ) + "</tr>" for actual, counts in matrix.items()
+    ], "matrix")
+    return (
+        f'<section><h2>Paired run</h2><p class="detail">Frozen baseline <code>{_text(parallel["lock"]["baseline"][:8])}</code> · '
+        f'{"Parity verified" if parity["matches"] else "Parity check failed"}</p><div class="metrics">{metrics}</div></section>'
+        f'<div class="columns"><section><h2>Serial vs. parallel</h2>{timing}</section>'
+        f'<section><h2>Parallel routing matrix</h2>{confusion}</section></div>'
+    )
+
+
+def _run_detail(mode, row):
+    decision = row["decision_record"]
+    store = row["evidence_store"]
+    citations = set(decision["citations"]) if decision else set()
+    evidence_rows = []
+    for item in store["evidences"] if store else ():
+        attrs = item["attributes"]
+        marker = " · cited" if item["evidence_id"] in citations else ""
+        reference = item.get("source_ref", "")
+        source = (f'<a href="{_source_url(mode, row["id"], item)}" target="_blank" rel="noopener">{_text(reference)}</a>'
+                  if attrs.get("document_version") else _text(reference))
+        passage = attrs.get("passage") or item["claim"]
+        evidence_rows.append(
+            f'<li><strong>{_text(attrs["kind"].replace("_", " "))}{marker}</strong> '
+            f'{_text(passage)}<br><span class="detail">{source}</span>'
+            f'<br><code>{_text(item["evidence_id"])}</code></li>'
+        )
+    stages = "".join(f'<li>{_text(name)} · {_text(stage["status"])} · {_duration(stage["ms"])}</li>'
+                     for name, stage in row["stages"].items())
+    reasons = "".join(f'<li>{_text(item["clause_id"])} · {_text(item["message"])}</li>'
+                      for item in decision["reasons"]) if decision else ""
+    worker = row["worker"]
+    errors = "".join(f'<li>{_text(error["type"])} · {_text(error["message"])}</li>' for error in worker["errors"])
+    observed = row["observed"]
+    return (
+        f'<article><h3>{mode.capitalize()} run</h3><p><strong>{_value(observed["decision"])}</strong> · '
+        f'{_value(observed["route"])} · payout {_value(observed["payout"])}</p>'
+        + (f'<p class="error">{_text(row["error_detail"])}</p>' if row["error_detail"] else "")
+        + f'<p class="detail">Worker {_text(worker["status"])} · {worker["attempts"]} attempt(s)</p>'
+        + (f"<ul>{errors}</ul>" if errors else "")
+        + (f"<ul>{reasons}</ul>" if reasons else "")
+        + f'<details><summary>Stage timings</summary><ul>{stages}</ul></details>'
+        + f'<details class="evidence"><summary>Evidence and sources ({len(evidence_rows)})</summary>'
+        f'<ul>{"".join(evidence_rows)}</ul></details></article>'
+    )
+
+
+def _case_detail(serial, parallel, parity):
+    target = parallel["expected"]
+    field_rows = [
+        f"<tr><th scope='row'>{field}</th><td>{_value(target[field])}</td>"
+        f"<td>{_value(serial['extracted'].get(field))}</td><td>{_value(parallel['extracted'].get(field))}</td></tr>"
+        for field in ("estimate_date", "estimate_amount", "estimate_currency")
+    ]
+    findings = [
+        (label, parallel[key]) for label, key in (
+            ("Outcome differs from reference", "outcome_mismatches"), ("Extraction differs", "extraction_mismatches"),
+            ("Required reference clauses missing", "missing_required_clauses"),
+            ("Citation IDs unresolved", "unresolved_citations"), ("Intake issues", "intake_issues"),
+        ) if parallel[key]
+    ]
+    highlights = "".join(f'<li>{label} · {_text(", ".join(items))}</li>' for label, items in findings)
+    differences = parity["mismatches"].get(parallel["id"], [])
+    fixture = ""
+    if parallel.get("fixture"):
+        content = parallel["fixture"]
+        page = "#page=1" if parallel["format"] in ("digital", "scan") else ""
+        link = escape("/evaluation/source?" + urlencode(
+            {"run": "parallel", "case": parallel["id"], "id": "fixture"}
+        ) + page)
+        passages = "".join(f"<li>{_text(passage)}</li>" for passage in content["passages"])
+        fixture = (f'<details open><summary>Synthetic input fixture</summary><p><a href="{link}" '
+                   f'target="_blank" rel="noopener">Open {_text(content["file"])}</a></p>'
+                   + (f'<p class="detail">Text used to generate the fixture</p><ul>{passages}</ul>' if passages else "")
+                   + "</details>")
+    return (
+        f'<section id="case"><h2>{_text(parallel["id"])} · {_text(parallel["format"])}</h2>'
+        f'<p>Reference <strong>{_value(target["decision"])}</strong> · {_value(target["route"])} · '
+        f'payout {_value(target["payout"])} · error {_value(target["error"])}</p>'
+        f'<p>{_text(target["rationale"])}</p>'
+        + (f"<ul>{highlights}</ul>" if highlights else "")
+        + f'<p class="detail">{_text(", ".join(differences)) if differences else "Serial and parallel case results match."}</p>'
+        + _table(("Extraction", "Reference", "Serial", "Parallel"), field_rows)
+        + fixture
+        + f'<div class="columns">{_run_detail("serial", serial)}{_run_detail("parallel", parallel)}</div></section>'
+    )
+
+
+def render_evaluation(root, css, *, selected="all", case_id=None):
+    if selected not in _FILTERS:
+        raise ValueError("unknown evaluation filter")
+    head = (
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        f'<title>VeriClaim evaluation</title><style>{css}{_STYLE}</style><main class="dashboard">'
+        '<header><p><strong>VeriClaim</strong></p><nav aria-label="VeriClaim"><a href="/">Review</a>'
+        '<a href="/lab">Decision lab</a></nav></header>'
+        '<section class="intro"><h1>Holdout evaluation</h1><p>Compare serial and parallel execution and inspect the sources behind each result.</p></section>'
+    )
+    try:
+        serial, parallel = _read_pair(root)
+    except ReportUnavailable as exc:
+        return (
+            head + f'<section><h2>Paired report unavailable</h2><p>{_text(exc)}</p>'
+            '<code>python -m vericlaim.holdout --workers 4 --verify-parity '
+            f'--output {_text(root)}</code></section></main></html>'
+        )
+    left = {row["id"]: row for row in serial["cases"]}
+    right = {row["id"]: row for row in parallel["cases"]}
+    if case_id is not None and (case_id not in left or case_id not in right):
+        raise ValueError("unknown holdout case")
+    filters = "".join(
+        f'<a href="/evaluation?{urlencode({"filter": key})}"{" aria-current=page" if key == selected else ""}>{title}</a>'
+        for key, title in _FILTERS.items()
+    )
+    rows = []
+    for key, row in right.items():
+        misses = {
+            "all": True, "outcomes": row["outcome_mismatches"], "extraction": row["extraction_mismatches"],
+            "citations": row["missing_required_clauses"] or row["unresolved_citations"],
+            "workers": row["worker"]["errors"] or left[key]["worker"]["errors"],
+        }
+        if not misses[selected]:
+            continue
+        status = ", ".join(_FILTERS[name] for name, active in misses.items() if name != "all" and active) or "Agrees"
+        rows.append(
+            f'<tr{" class=flag-row" if misses["outcomes"] else ""}><th scope="row">'
+            f'<a href="{escape(_case_url(key, selected))}#case">{_text(key)}</a></th>'
+            f'<td>{_text(row["format"])}</td><td>{_text(row["expected"]["route"])}</td>'
+            f'<td>{_text(left[key]["observed"]["route"])}</td><td>{_text(row["observed"]["route"])}</td>'
+            f'<td>{_text(status)}</td></tr>'
+        )
+    listing = _table(("Case", "Document", "Expected route", "Serial", "Parallel", "Findings"), rows) if rows else "<p>No cases match this filter.</p>"
+    detail = _case_detail(left[case_id], right[case_id], parallel["parity"]) if case_id else ""
+    return (head + _summary(serial, parallel) + f'<section><h2>Case results ({len(rows)})</h2>'
+            f'<nav class="filters" aria-label="Case filters">{filters}</nav>{listing}</section>{detail}</main></html>')

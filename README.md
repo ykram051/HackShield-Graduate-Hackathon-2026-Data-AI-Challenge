@@ -131,6 +131,15 @@ Le [laboratoire de decision](http://127.0.0.1:8765/lab) permet a l'evaluateur de
 
 Pour evaluer les regles gelees sur les 26 nouveaux cas synthetiques, executer `.\.venv\Scripts\python.exe -m vericlaim.holdout` depuis la racine du depot. Ajouter `--workers 4 --verify-parity` pour comparer le lot parallele a une execution sequentielle. Le [rapport du jeu reserve](data/synthetic-holdout/RESULTS.md) decrit les ecarts, les citations verifiees et le comportement en cas d'echec d'un worker.
 
+### Tableau de bord d'evaluation
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --output data/raw/vericlaim-holdout-parallel
+.\.venv\Scripts\python.exe -m vericlaim.review serve
+```
+
+Ouvrir [Evaluation](http://127.0.0.1:8765/evaluation) pour comparer les deux executions, filtrer les ecarts et ouvrir les preuves de chaque dossier. Par exemple, **Outcome misses** isole les cinq ecarts, puis **H14** affiche le montant attendu et le devis d'origine. Pour consulter un autre dossier de sortie, passer `--evaluation-output` a la commande `serve`.
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.
