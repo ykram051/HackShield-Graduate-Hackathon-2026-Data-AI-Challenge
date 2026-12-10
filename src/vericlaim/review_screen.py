@@ -18,6 +18,7 @@ from vericlaim.evaluation_dashboard import (
     DEFAULT_UNSEEN_RETEST,
     DEFAULT_NARRATIVE_BASELINE,
     DEFAULT_NARRATIVE_CANDIDATE,
+    DEFAULT_NARRATIVE_RETEST,
     render_evaluation,
     render_candidate_comparison,
     reopen_evaluation_source,
@@ -205,12 +206,14 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
                    "fresh": (fresh_baseline, fresh_candidate), "guarded": (fresh_candidate, guarded),
                    "exact-cents": (guarded, exact), "unseen": (unseen_baseline, unseen_candidate),
                    "unseen-retest": (unseen_candidate, DEFAULT_UNSEEN_RETEST),
-                   "narratives": (DEFAULT_NARRATIVE_BASELINE, DEFAULT_NARRATIVE_CANDIDATE)}
+                   "narratives": (DEFAULT_NARRATIVE_BASELINE, DEFAULT_NARRATIVE_CANDIDATE),
+                   "narrative-retest": (DEFAULT_NARRATIVE_CANDIDATE, DEFAULT_NARRATIVE_RETEST)}
     variants = {"candidate": candidate, "coverage": coverage,
                 "fresh-baseline": fresh_baseline, "fresh-improved": fresh_candidate, "fresh-guarded": guarded,
                 "fresh-exact-cents": exact, "unseen-baseline": unseen_baseline,
                 "unseen-exact-cents": unseen_candidate, "unseen-retest": DEFAULT_UNSEEN_RETEST,
-                "narratives-guarded": DEFAULT_NARRATIVE_BASELINE, "narratives-competing": DEFAULT_NARRATIVE_CANDIDATE}
+                "narratives-guarded": DEFAULT_NARRATIVE_BASELINE, "narratives-competing": DEFAULT_NARRATIVE_CANDIDATE,
+                "narrative-retest": DEFAULT_NARRATIVE_RETEST}
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15

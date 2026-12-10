@@ -35,7 +35,10 @@ STAGES = ("intake", "checks", "arbiter")
 PARSERS = ("frozen", "locale-v2", "locale-v3")
 COMPETING_COVERAGE_RULE = "competing-coverage-v5"
 COMPETING_COVERAGE_PATH = "src/vericlaim/decision/competing_coverage_facts.py"
-COVERAGE_RULES = ("frozen", "clear-exclusion-v3", "guarded-exclusion-v4", COMPETING_COVERAGE_RULE)
+NARRATIVE_REVIEW_RULE = "narrative-review-v6"
+NARRATIVE_REVIEW_PATH = "src/vericlaim/decision/narrative_review.py"
+COVERAGE_RULES = ("frozen", "clear-exclusion-v3", "guarded-exclusion-v4", COMPETING_COVERAGE_RULE,
+                  NARRATIVE_REVIEW_RULE)
 PARITY_FIELDS = ("observed", "decision_record", "evidence_store", "extracted", "intake_issues", "error_detail", "fixture")
 
 
@@ -150,7 +153,11 @@ def _execute(case, directory, archive, clause_text, clause_version, parser, cove
         row["evidence_store"] = store
         stages[stage] = {"status": "ok", "ms": (perf_counter() - started) * 1000}
         stage, started = "arbiter", perf_counter()
-        if coverage_rule == COMPETING_COVERAGE_RULE:
+        if coverage_rule == NARRATIVE_REVIEW_RULE:
+            from vericlaim.decision.narrative_review import arbitrate_with_narrative_review
+
+            decision = arbitrate_with_narrative_review(store)
+        elif coverage_rule == COMPETING_COVERAGE_RULE:
             from vericlaim.decision.competing_coverage_facts import arbitrate_with_competing_coverage_facts
 
             decision = arbitrate_with_competing_coverage_facts(store)
@@ -378,7 +385,15 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
     rules = lock["rules"].copy()
     if suite == "original" and (parser == "locale-v3" or coverage_rule == "guarded-exclusion-v4"):
         raise ValueError("guarded and exact-cent candidates require a holdout that locks both variants")
-    if coverage_rule == COMPETING_COVERAGE_RULE and suite != "narratives-v6":
+    if coverage_rule == NARRATIVE_REVIEW_RULE:
+        if suite != "narratives-v6":
+            raise ValueError("narrative review requires the narrative holdout retest lock")
+        extension = json.loads((suite_path / "narrative-review-v6.lock.json").read_bytes())
+        _verified(lock_path, extension["parent_lock_sha256"])
+        if variant != extension["variant"]:
+            raise ValueError("parser and coverage rule do not match the narrative review lock")
+        rules.update(extension["rules"])
+    elif coverage_rule == COMPETING_COVERAGE_RULE and suite != "narratives-v6":
         if suite != "unseen-v5":
             raise ValueError("competing coverage requires the unseen holdout retest lock")
         extension = json.loads((suite_path / "competing-coverage-v5.lock.json").read_bytes())
@@ -432,6 +447,8 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
         coverage_version["sha256"] = rules["src/vericlaim/decision/guarded_policy_decline.py"]
     elif coverage_rule == COMPETING_COVERAGE_RULE:
         coverage_version["sha256"] = rules[COMPETING_COVERAGE_PATH]
+    elif coverage_rule == NARRATIVE_REVIEW_RULE:
+        coverage_version["sha256"] = rules[NARRATIVE_REVIEW_PATH]
     versions = {"parser": parser_version, "coverage_rule": coverage_version}
     if verify_parity:
         serial, serial_run = _run_batch(cases, output / "serial-reference", policy_bytes, 1, parser, coverage_rule)
@@ -479,7 +496,9 @@ def main():
     args = parser.parse_args()
     if args.workers < 1 or (args.verify_parity and args.workers == 1):
         parser.error("use a positive worker count, and at least two workers for parity verification")
-    if args.suite == "narratives-v6":
+    if args.coverage_rule == NARRATIVE_REVIEW_RULE:
+        default_directory = "vericlaim-narratives-review-v6"
+    elif args.suite == "narratives-v6":
         default_directory = ("vericlaim-narratives-competing" if args.coverage_rule == COMPETING_COVERAGE_RULE
                              else "vericlaim-narratives-guarded")
     elif args.coverage_rule == COMPETING_COVERAGE_RULE:

@@ -272,3 +272,43 @@ class HoldoutTests(unittest.TestCase):
             self.assertIn(">H317</a>", escalations)
             self.assertIn(">H322</a>", escalations)
             self.assertNotIn(">H301</a>", escalations)
+
+            retest_root = Path(directory) / "retest"
+            retest = holdout.run_holdout(retest_root, coverage_rule="narrative-review-v6", **options)
+            self.assertEqual(new["lock"], retest["lock"])
+            self.assertTrue(retest["parity"]["matches"])
+            self.assertEqual(retest["metrics"]["joint_agreement"], 24)
+            missed_ids = {"H301", "H303", "H305", "H306", "H307", "H310", "H312"}
+            escalated_ids = {"H314", "H317", "H319", "H322"}
+            changed = set()
+            for previous, current in zip(new["cases"], retest["cases"], strict=True):
+                self.assertEqual(previous["id"], current["id"])
+                self.assertEqual(previous["evidence_store"], current["evidence_store"])
+                if previous["observed"] != current["observed"]:
+                    changed.add(current["id"])
+                if current["id"] in missed_ids:
+                    self.assertEqual(current["observed"]["route"], "human_review")
+                    request, = current["decision_record"]["review_requests"]
+                    facts = {fact["evidence_id"]: fact["attributes"]["kind"]
+                             for fact in current["evidence_store"]["evidences"]}
+                    kinds = {facts[citation] for citation in request["citations"]}
+                    self.assertIn("incident_description", kinds)
+                    if "disputed-date" in current["tags"]:
+                        self.assertIn("incident_date", kinds)
+                        self.assertIn("Reconcile the incident date", request["message"])
+                    else:
+                        self.assertIn("policy_coverage", kinds)
+                        self.assertIn("verify the complete policy schedule", request["message"])
+                if current["id"] in escalated_ids:
+                    self.assertEqual(current["observed"]["decision"], "not_covered")
+                    self.assertEqual(current["observed"]["route"], "automatic")
+            self.assertEqual(changed, missed_ids | escalated_ids)
+            change_view = render_candidate_comparison(after, retest_root, "", comparison="narrative-retest",
+                                                       case_id="H317")
+            self.assertIn("13/24 → 24/24", change_view)
+            self.assertIn("11 improvements · 0 regressions", change_view)
+            self.assertIn("variant=narrative-retest", change_view)
+            for error_filter in ("missed-reviews", "unnecessary-escalations", "regressions"):
+                empty = render_candidate_comparison(after, retest_root, "", comparison="narrative-retest",
+                                                    show=error_filter)
+                self.assertIn("No cases match this filter.", empty)

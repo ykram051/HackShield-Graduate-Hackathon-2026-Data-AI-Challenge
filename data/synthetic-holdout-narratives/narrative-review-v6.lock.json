@@ -1,0 +1,10 @@
+{
+  "parent_lock_sha256": "856e16bc707e4c3acdbb22b073e6a1ecf5fa9886f6214cba2fa35cf7cf61c0c8",
+  "variant": {
+    "parser": "locale-v3",
+    "coverage_rule": "narrative-review-v6"
+  },
+  "rules": {
+    "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0"
+  }
+}

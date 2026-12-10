@@ -156,6 +156,8 @@ Pour ajouter les refus automatiques fondes sur une limite de garantie claire, ge
 
 **Narrative holdout** compare les versions gelees sur 24 nouvelles formulations. Les filtres **Missed reviews** et **Unnecessary escalations** permettent de consulter la decision attendue et le formulaire archive. Voir les [resultats et commandes](data/synthetic-holdout-narratives/RESULTS.md).
 
+**Narrative routing retest** compare le candidat gele au nouveau routage sur les memes 24 cas, avec les decisions modifiees et les regressions. Voir les [resultats du retest](data/synthetic-holdout-narratives/RESULTS.md#narrative-routing-retest).
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.
