@@ -15,7 +15,10 @@ class DocumentArchive:
         version = sha256(data).hexdigest()
         self.root.mkdir(parents=True, exist_ok=True)
         destination = self.root / version
-        if not destination.exists():
+        if destination.exists():
+            if destination.read_bytes() != data:
+                raise ValueError("archived document differs from its recorded version")
+        else:
             with NamedTemporaryFile(dir=self.root, delete=False) as file:
                 staged = Path(file.name)
                 try:

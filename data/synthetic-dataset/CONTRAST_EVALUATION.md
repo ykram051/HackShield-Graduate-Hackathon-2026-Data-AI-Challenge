@@ -77,3 +77,9 @@ Each run generates the same €4,200 estimate for case 002 as a digital PDF, a c
 | Degraded scan | 0/3 | 3/3 | 3 / 0 | Human review, no payout |
 
 The result was **3/3 fields on this degraded scan with PaddleOCR** and **0/3 with Windows OCR**. Neither scan passed unconfirmed date, amount, or currency to the arbiter. With either engine, both scans produced €3,700 automatic coverage after simulated confirmation. This demonstrates the workflow and payout outcome. Reviewer effort and accuracy remain unmeasured. The archive retained the original scan and preserved OCR passages in the pending snapshot.
+
+## Submission code audit
+
+The post-upgrade audit passed **39 tests**, including 12 targeted regressions. The four supplied scenarios and both replay outcomes were reproduced. The same six contrast cases still agreed on all decisions, routes and payouts, with **18/18 exact field matches**. A warmed run of 60 cases on Windows with Python 3.12 and pypdf 7.3.1 measured **6.30 ms mean** and **8.38 ms p95**. The audit cases check known failure modes. They do not provide an independent holdout or estimate real-world error rates.
+
+The audit covers disputed payment evidence, unsupported citations, provisional scores, ambiguous damage and exclusion text, duplicate policy IDs, encrypted PDFs, changed or missing archive bytes, invalid confirmation pages, competing review sessions, and failed review saves.

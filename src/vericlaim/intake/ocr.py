@@ -37,12 +37,12 @@ def windows_ocr(path):
     script = Path(__file__).resolve().parents[3] / "scripts" / "read-windows-ocr.ps1"
     with TemporaryDirectory() as directory:
         prefix = Path(directory) / "page"
-        run(["pdftoppm", "-r", "150", "-png", str(path), str(prefix)], check=True)
+        run(["pdftoppm", "-r", "150", "-png", str(path), str(prefix)], check=True, timeout=30)
         pages = sorted(Path(directory).glob("page-*.png"),
                        key=lambda item: int(item.stem.rsplit("-", 1)[-1]))
         for index, image in enumerate(pages, 1):
             result = run(
                 ["powershell.exe", "-NoProfile", "-File", str(script), "-Image", str(image)],
-                check=True, capture_output=True, text=True,
+                check=True, capture_output=True, text=True, timeout=20,
             )
             yield {"page": index, "passages": json.loads(result.stdout)}

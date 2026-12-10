@@ -8,7 +8,10 @@ from vericlaim.evidence_store import validate_evidence_store
 
 
 _HEADING = re.compile(r"## Clause (C-[0-9]+) - (.+)")
-_NO_COLLISION = re.compile(r"\b(?:without (?:an? (?:insured )?)?|no )collision\b", re.IGNORECASE)
+_NO_COLLISION = re.compile(
+    r"\b(?:without (?:an? (?:insured )?)?|no )collision"
+    r"(?=\s*(?:[.,;:!?]|$|(?:occurred|took place|was reported)\b))", re.IGNORECASE,
+)
 _DAMAGE_TERMS = {
     "front": r"\b(?:front|avant)\b",
     "rear": r"\b(?:rear|arrière|arriere)\b",
@@ -16,10 +19,18 @@ _DAMAGE_TERMS = {
     "right": r"\b(?:right|droit|droite)\b",
     "side": r"\b(?:side|lateral|latéral|laterale|latérale|lateralement)\b",
 }
+ROUNDING_TOLERANCE = Decimal("0.01")
 
 
 def _areas(text):
-    return {area for area, pattern in _DAMAGE_TERMS.items() if re.search(pattern, text or "", re.IGNORECASE)}
+    clauses = re.split(r"[.,;!?]|\b(?:but|mais)\b", text or "", flags=re.IGNORECASE)
+    affirmative = " ".join(part for part in clauses
+                           if not re.search(r"\b(?:no|without|not|sans|aucun|aucune|pas de)\b", part, re.IGNORECASE))
+    return {area for area, pattern in _DAMAGE_TERMS.items() if re.search(pattern, affirmative, re.IGNORECASE)}
+
+
+def explicitly_without_collision(description):
+    return isinstance(description, str) and bool(_NO_COLLISION.search(description))
 
 
 def _damage_status(declared, documented):
@@ -162,7 +173,7 @@ def enrich_evidence_store(
     exclusion_facts = [incident_type, description]
     if value(incident_type) == "mechanical_failure":
         exclusion_disputed = any(fact in disputed for fact in exclusion_facts)
-        supported = bool(_NO_COLLISION.search(value(description) or ""))
+        supported = explicitly_without_collision(value(description))
         if exclusion_disputed:
             check("mechanical_exclusion", "C-02", "conflicting", "The evidence for a mechanical failure without collision is disputed.",
                   [*exclusion_facts, dispute], request="Confirm whether a collision caused the mechanical failure.")
@@ -178,7 +189,7 @@ def enrich_evidence_store(
         collision_supported = (
             has_terms
             and value(incident_type) == "collision"
-            and not _NO_COLLISION.search(value(description))
+            and not explicitly_without_collision(value(description))
             and value(start) <= value(incident_date) <= value(end)
             and any(value(fact) == "collision_damage" for fact in coverage)
         )
@@ -204,6 +215,8 @@ def enrich_evidence_store(
                 issue_facts.append(item)
         estimate_facts = [estimate_date, estimate_amount, currency]
         complete = all(estimate_facts) and not issue_facts
+        confirmation = one("estimate_confirmation")
+        repair_disputed = any(fact in disputed for fact in [*estimate_facts, confirmation] if fact)
         estimate_request = (
             "Confirm or correct the proposed estimate fields against the archived scan."
             if "estimate_ocr_unconfirmed" in issue_codes else
@@ -215,6 +228,10 @@ def enrich_evidence_store(
             check("repair_evidence", "C-03", "missing", "The supplied estimate is for an earlier incident.",
                   [description, incident_date, estimate_date, earlier],
                   request="Provide a repair estimate for the current accident.")
+        elif repair_disputed:
+            check("repair_evidence", "C-03", "conflicting", "The repair estimate facts are disputed.",
+                  [description, *estimate_facts, confirmation, dispute],
+                  request="Verify the disputed repair estimate fields against the source document.")
         elif not complete or not description:
             request = (estimate_request
                        if not complete else "Provide a description of the declared accident.")
@@ -222,15 +239,18 @@ def enrich_evidence_store(
                   [description, *estimate_facts, *issue_facts, *by_kind.get("estimate_document_status", []),
                    *by_kind.get("attachment_ref", [])], request=request)
         else:
-            confirmation = one("estimate_confirmation")
             message = ("The reviewer confirmed the estimate fields against the archived scan." if confirmation else
                        "An incident description and a readable estimate are available.")
             check("repair_evidence", "C-03", "met", message, [description, *estimate_facts, confirmation])
 
         declared_area = one("incident_impact_location") or description
-        repair_areas = by_kind.get("estimate_damage_area", []) if complete and not earlier else []
-        damage_status = _damage_status(value(declared_area), " ".join(value(area) for area in repair_areas))
-        if damage_status == "conflicting":
+        repair_areas = by_kind.get("estimate_damage_area", []) if complete and not earlier and not repair_disputed else []
+        damage_status = _damage_status(value(declared_area), "; ".join(value(area) for area in repair_areas))
+        if any(fact in disputed for fact in [declared_area, *repair_areas] if fact):
+            check("damage_location", "C-01", "conflicting", "The declared impact or documented repair area is disputed.",
+                  [declared_area, *repair_areas, dispute],
+                  request="Verify the disputed impact or repair area against the source.")
+        elif damage_status == "conflicting":
             check("damage_location", "C-01", "conflicting", "The declared impact and documented repair areas conflict.",
                   [declared_area, *repair_areas], request="Reconcile the declared impact location with the repair area on the estimate.")
         elif damage_status == "met":
@@ -240,22 +260,32 @@ def enrich_evidence_store(
             check("damage_location", "C-01", "missing", "Comparable impact and repair areas are unavailable.",
                   [declared_area, *repair_areas])
 
-        if complete and not earlier:
+        if complete and not earlier and not repair_disputed:
             document = estimate_date["attributes"]
             group = document.get("document_version") or document["document_sha256"]
-            date_conflict = bool(incident_date and value(estimate_date) < value(incident_date))
+            date_disputed = incident_date is not None and incident_date in disputed
+            date_conflict = bool(incident_date and not date_disputed and value(estimate_date) < value(incident_date))
+            identity_unresolved = date_conflict or date_disputed or incident_date is None
             link_request = "Verify whether this estimate belongs to the declared accident."
-            check("estimate_date_alignment", "C-04", "conflicting" if date_conflict else "met" if incident_date else "missing",
+            date_request = (link_request if date_conflict else "Verify the disputed accident date." if date_disputed
+                            else "Provide the declared accident date." if incident_date is None else None)
+            check("estimate_date_alignment", "C-04",
+                  "conflicting" if date_conflict else "unmet" if date_disputed else "met" if incident_date else "missing",
                   (f'The estimate date {value(estimate_date)} precedes the declared accident date {value(incident_date)}.'
-                   if date_conflict else "The estimate date was checked against the declared accident date."),
-                  [estimate_date, incident_date], group=group,
-                  classification="unresolved_document_identity" if date_conflict else None,
-                  request=link_request if date_conflict else None if incident_date else "Provide the declared accident date.")
-            if form_amount and value(currency) == "EUR":
+                   if date_conflict else "The declared accident date is disputed." if date_disputed else
+                   "The estimate date was checked against the declared accident date." if incident_date else
+                   "The accident date is unavailable for comparison."),
+                  [estimate_date, incident_date, dispute if date_disputed else None], group=group,
+                  classification="unresolved_document_identity" if identity_unresolved else None,
+                  request=date_request)
+            if form_amount and form_amount in disputed:
+                check("estimate_amount_alignment", "C-04", "unmet", "The declared amount is disputed.",
+                      [form_amount, dispute], group=group, request="Verify the disputed declared amount.")
+            elif form_amount and value(currency) == "EUR":
                 total = Decimal(str(value(form_amount)))
                 delta = abs(total - Decimal(str(value(estimate_amount))))
                 material = delta >= max(Decimal("50"), total * Decimal("0.05"))
-                rounding = Decimal("0") < delta <= Decimal("0.01")
+                rounding = Decimal("0") < delta <= ROUNDING_TOLERANCE
                 status = "conflicting" if material else "unmet" if delta and not rounding else "met"
                 classification = ("material_amount_difference" if material else "nonmaterial_amount_difference"
                                   if status == "unmet" else "rounding" if rounding else "equal")
@@ -265,21 +295,24 @@ def enrich_evidence_store(
                     message += " The difference is within the one-cent rounding tolerance."
                 check("estimate_amount_alignment", "C-04", status, message,
                       [form_amount, estimate_amount, currency], group=group,
-                      classification=classification, provisional=status != "met" and date_conflict,
-                      request=link_request if status != "met" and date_conflict else
+                      classification=classification, provisional=status != "met" and identity_unresolved,
+                      request=date_request if status != "met" and identity_unresolved else
                       "Reconcile the declared amount with the repair estimate." if status != "met" else None)
             else:
                 check("estimate_amount_alignment", "C-04", "missing", "Comparable EUR amounts are unavailable.",
                       [form_amount, estimate_amount, currency], group=group,
                       request="Provide comparable declared and estimated amounts in EUR.")
 
-        payable_inputs = complete and not earlier and value(currency) == "EUR" and deductible is not None
-        check("deductible_inputs", "C-05", "met" if payable_inputs else "missing",
+        deductible_disputed = deductible is not None and deductible in disputed
+        payable_inputs = complete and not earlier and not repair_disputed and value(currency) == "EUR" and deductible is not None and not deductible_disputed
+        check("deductible_inputs", "C-05", "met" if payable_inputs else "conflicting" if deductible_disputed else "missing",
               "The estimate and policy deductible are available in EUR." if payable_inputs else
+              "The policy deductible is disputed." if deductible_disputed else
               "A current EUR estimate and policy deductible are required to calculate payment.",
-              [deductible, earlier] if earlier else [estimate_amount, currency, deductible],
-              request=("Confirm the deductible under the policy." if deductible is None else
+              [deductible, earlier] if earlier else [estimate_amount, currency, deductible, dispute if deductible_disputed else None],
+              request=("Confirm the deductible under the policy." if deductible is None or deductible_disputed else
                        "Provide a repair estimate for the current accident." if earlier else
+                       "Verify the disputed repair estimate fields against the source document." if repair_disputed else
                        estimate_request if not complete else
                        "Provide comparable declared and estimated amounts in EUR.") if not payable_inputs else None)
 
@@ -292,13 +325,16 @@ def enrich_evidence_store(
         group["signals"].append(attrs["code"])
         if not attrs["provisional"]:
             group["scored_signals"].append(attrs["code"])
+    scored = any(group["scored_signals"] for group in groups.values())
     store["fraud"] = {
-        "score": 0.8 if any(group["scored_signals"] for group in groups.values()) else 0,
+        "score": 0.8 if scored else 0,
         "signals": [item["attributes"]["code"] for item in signals],
         "groups": list(groups.values()),
         "rationale": ("Document identity is unresolved or a material amount difference is confirmed for review. "
                       "Related signals count once, and provisional amounts add no weight."
-                      if groups else "No unresolved document identity or material amount contradiction contributes to the score."),
+                      if scored else
+                      "Provisional amount signals add no weight while the accident date is unresolved." if groups else
+                      "No unresolved document identity or material amount contradiction contributes to the score."),
     }
     issues = list(store["consistency"]["issues"])
     issues.extend(item["attributes"]["code"] for item in checks

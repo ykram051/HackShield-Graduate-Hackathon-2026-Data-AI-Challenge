@@ -16,8 +16,21 @@ def load_intake_cases(directory: Path, archive: DocumentArchive):
     claims_file, policies_file = directory / "claims.json", directory / "policies.json"
     claims_bytes, policies_bytes = claims_file.read_bytes(), policies_file.read_bytes()
     claims, policies = json.loads(claims_bytes), json.loads(policies_bytes)
+    if not isinstance(claims, list) or not isinstance(policies, list) or any(
+        not isinstance(record, dict) for record in [*claims, *policies]
+    ):
+        raise ValueError("synthetic claim and policy files must contain arrays of records")
+    claim_ids = [claim.get("claim_id") for claim in claims]
+    policy_ids = [policy.get("policy_id") for policy in policies]
+    for label, identifiers in (("claim", claim_ids), ("policy", policy_ids)):
+        if any(not isinstance(identifier, str) or not identifier.strip() for identifier in identifiers):
+            raise ValueError(f"synthetic {label} records must have nonempty IDs")
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError(f"synthetic {label} IDs must be unique")
+    policy_indices = {policy_id: index for index, policy_id in enumerate(policy_ids)}
+    if any(not isinstance(claim.get("policy_id"), str) or claim["policy_id"] not in policy_indices for claim in claims):
+        raise ValueError("each synthetic claim must reference an existing policy")
     claim_version, policy_version = archive.save(claims_bytes), archive.save(policies_bytes)
-    policy_indices = {policy["policy_id"]: index for index, policy in enumerate(policies)}
     for index, claim in enumerate(claims):
         policy_index = policy_indices[claim["policy_id"]]
         yield claim, build_evidence_store(

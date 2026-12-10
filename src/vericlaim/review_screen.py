@@ -174,6 +174,8 @@ def serve_review(root, port, *, ready=None, scan_engine=None):
     token = token_urlsafe(32)
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 15
+
         def respond(self, body, status=200, mime="text/html; charset=utf-8"):
             self.send_response(status)
             self.send_header("Content-Type", mime)
@@ -186,16 +188,21 @@ def serve_review(root, port, *, ready=None, scan_engine=None):
             url = urlsplit(self.path)
             query = {key: values[0] for key, values in parse_qs(url.query).items()}
             case_id = query.get("case", REVIEW_CASES[0])
+            if url.path not in ("/", "/source"):
+                self.send_error(404)
+                return
             try:
                 session = ReviewSession(root)
+            except (OSError, ValueError):
+                self.send_error(500, "Local review state is unavailable")
+                return
+            try:
                 if url.path == "/":
                     self.respond(render_review(session, case_id, token).encode())
-                elif url.path == "/source":
+                else:
                     fact, raw, _ = session.reopen(case_id, int(query["snapshot"]), query["id"])
                     mime = "application/pdf" if fact["source_ref"].rsplit("#", 1)[0].lower().endswith(".pdf") else "text/plain; charset=utf-8"
                     self.respond(raw, mime=mime)
-                else:
-                    self.send_error(404)
             except (KeyError, ValueError, OSError):
                 self.send_error(404)
 
@@ -222,8 +229,10 @@ def serve_review(root, port, *, ready=None, scan_engine=None):
                             upload = (part.get_filename(), part.get_payload(decode=True))
                         else:
                             fields[name] = part.get_content().strip()
+                elif content_type.startswith("application/x-www-form-urlencoded"):
+                    fields = {key: values[0] for key, values in parse_qs(raw.decode(), max_num_fields=24).items()}
                 else:
-                    fields = {key: values[0] for key, values in parse_qs(raw.decode()).items()}
+                    raise ValueError("unsupported review form encoding")
                 if fields.get("token") != token:
                     self.send_error(403)
                     return
@@ -246,7 +255,11 @@ def serve_review(root, port, *, ready=None, scan_engine=None):
                 if case_id not in REVIEW_CASES:
                     self.send_error(400)
                     return
-                page = render_review(ReviewSession(root), case_id, token, str(exc))
+                try:
+                    page = render_review(ReviewSession(root), case_id, token, str(exc))
+                except (OSError, ValueError):
+                    self.send_error(500, "Local review state is unavailable")
+                    return
                 self.respond(page.encode(), status=400)
                 return
             self.send_response(303)

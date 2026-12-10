@@ -1,6 +1,8 @@
 import argparse
 import json
 import os
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
@@ -31,8 +33,9 @@ class ReviewSession:
         raw = policy.read_bytes()
         self.policy = raw.decode("utf-8")
         self.clause_version = self.archive.save(raw)
-        if self.path.exists():
-            self.cases = json.loads(self.path.read_text(encoding="utf-8"))
+        self._loaded_state = self._read_state()
+        if self._loaded_state is not None:
+            self.cases = self._decode_state(self._loaded_state)
         else:
             self.cases = {
                 claim["claim_id"]: {"claim": claim, "history": [self._assess(intake)]}
@@ -41,11 +44,54 @@ class ReviewSession:
             }
             self._save()
 
+    def _read_state(self):
+        try:
+            return self.path.read_bytes()
+        except FileNotFoundError:
+            return None
+
+    @staticmethod
+    def _decode_state(raw):
+        try:
+            cases = json.loads(raw)
+        except ValueError as exc:
+            raise ValueError("Local review history is unreadable.") from exc
+        if not isinstance(cases, dict) or any(
+            not isinstance(cases.get(case_id), dict)
+            or not isinstance(cases[case_id].get("history"), list)
+            or not cases[case_id]["history"]
+            or not isinstance(cases[case_id].get("claim"), dict)
+            or cases[case_id]["claim"].get("claim_id") != case_id
+            for case_id in REVIEW_CASES
+        ):
+            raise ValueError("Local review history has an invalid structure.")
+        return cases
+
     def _save(self):
+        try:
+            with closing(sqlite3.connect(self.root / ".review-write.sqlite", timeout=5)) as lock:
+                lock.execute("BEGIN IMMEDIATE")
+                latest = self._read_state()
+                if latest != self._loaded_state:
+                    if latest is not None:
+                        self._decode_state(latest)
+                        self._loaded_state = latest
+                    raise ValueError("Review changed in another session. Reload and retry your action.")
+                updated = json.dumps(self.cases, indent=2).encode("utf-8")
+                self._write_state(updated)
+                self._loaded_state = updated
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            if self._loaded_state is not None:
+                self.cases = self._decode_state(self._loaded_state)
+            if isinstance(exc, sqlite3.Error):
+                raise OSError("Could not lock review state; retry the action.") from exc
+            raise
+
+    def _write_state(self, data):
         with NamedTemporaryFile(dir=self.root, delete=False) as stream:
             path = Path(stream.name)
             try:
-                stream.write(json.dumps(self.cases, indent=2).encode("utf-8"))
+                stream.write(data)
                 stream.close()
                 os.replace(path, self.path)
             finally:
@@ -107,6 +153,9 @@ class ReviewSession:
         current = history[-1]
         if snapshot != len(history) or "ocr" not in current:
             raise ValueError("select the current pending scan")
+        scan = next(fact for fact in current["intake"]["evidences"]
+                    if fact["attributes"]["kind"] == "estimate_document_status")
+        self.archive.reopen(scan)
         updated = confirm_scan(current["intake"], submitted, pages, current["ocr"]["proposals"])
         entry = self._assess(updated, current["evidence_store"])
         entry["ocr_review_of"] = snapshot
@@ -168,9 +217,9 @@ def main():
         from vericlaim.review_screen import serve_review
         serve_review(args.output, args.port, scan_engine=args.ocr_engine)
         return
-    session = ReviewSession(args.output)
     case_id = f"CLM-SYN-{args.case}"
     try:
+        session = ReviewSession(args.output)
         if args.command == "upload":
             session.upload_bytes(case_id, args.estimate.name, args.estimate.read_bytes(), scan_engine=args.ocr_engine)
         elif args.command == "record-earlier":

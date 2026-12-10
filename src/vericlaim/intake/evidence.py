@@ -91,7 +91,7 @@ def _fact(claim_id, source_type, source_ref, kind, value, *, document_sha256=Non
 def extract_estimate_fields(lines, reference):
     """Parse unique labelled passages from page/line/text triples."""
     extracted = []
-    for pattern, field in ((_TOTAL, "estimate_amount"), (_ESTIMATE_DATE, "estimate_date"), (_AREA, "estimate_damage_area")):
+    for pattern, field in ((_TOTAL, "estimate_amount"), (_ESTIMATE_DATE, "estimate_date")):
         matches = [
             (page, number, line, match.group(1).strip())
             for page, number, line in lines
@@ -112,28 +112,27 @@ def extract_estimate_fields(lines, reference):
                 numeric = _amount(float(amount), field)
                 if amount == amount.to_integral_value():
                     numeric = int(amount)
+                elif Decimal(str(numeric)) != amount:
+                    continue
             except (ValueError, OverflowError):
                 continue
             values = {"estimate_amount": numeric, "estimate_currency": price[2].upper()}
-        elif field == "estimate_date":
+        else:
             try:
                 values = {"estimate_date": _date(value, field)}
             except IntakeValidationError:
                 continue
-        else:
-            if not value:
-                continue
-            values = {field: value}
         extracted.extend((source, kind, fact_value, location) for kind, fact_value in values.items())
-    if not any(kind == "estimate_damage_area" for _, kind, _, _ in extracted):
-        for page, number, passage in lines:
-            if not _REPAIR_LINE.fullmatch(passage):
-                continue
-            locator = f"page={page}&line={number}" if page else f"L{number}"
-            extracted.append((
-                f"{Path(reference).as_posix()}#{locator}", "estimate_damage_area", passage.strip(),
-                {"page": page, "passage": passage} if page else {},
-            ))
+    for page, number, passage in lines:
+        label = _AREA.fullmatch(passage)
+        value = label[1].strip() if label else passage.strip() if _REPAIR_LINE.fullmatch(passage) else ""
+        if not value:
+            continue
+        locator = f"page={page}&line={number}" if page else f"L{number}"
+        extracted.append((
+            f"{Path(reference).as_posix()}#{locator}", "estimate_damage_area", value,
+            {"page": page, "passage": passage} if page else {},
+        ))
     return extracted
 
 
@@ -312,6 +311,7 @@ def _replace_estimate_facts(previous, facts, issue=None):
 
 def confirm_scan(previous, submitted, pages, proposals):
     """Create authoritative facts from explicit reviewer entries for an archived scan."""
+    validate_evidence_store(previous)
     if "estimate_ocr_unconfirmed" not in previous["consistency"]["issues"]:
         raise ValueError("there is no pending scan to confirm")
     required = {"estimate_amount", "estimate_currency", "estimate_date"}
@@ -328,7 +328,10 @@ def confirm_scan(previous, submitted, pages, proposals):
     attrs = scan["attributes"]
     facts = []
     for kind, value in values.items():
-        page = int(pages[kind])
+        supplied_page = str(pages.get(kind, ""))
+        if re.fullmatch(r"[0-9]+", supplied_page) is None:
+            raise ValueError("select a whole supporting page number for every confirmed field")
+        page = int(supplied_page)
         if not 1 <= page <= attrs["page_count"]:
             raise ValueError("confirmation page is outside the archived scan")
         proposed = proposals.get(kind)
