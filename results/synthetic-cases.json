@@ -49,8 +49,8 @@
     "latency_ms": {
       "runs": 5,
       "snapshots_per_run": 6,
-      "mean_per_run": 68.3,
-      "mean_per_snapshot": 11.4,
+      "mean_per_run": 100.0,
+      "mean_per_snapshot": 16.7,
       "note": "Includes archiving, schema validation and JSON export; local CPU only, no model calls."
     }
   },
