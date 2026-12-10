@@ -152,6 +152,8 @@ Pour ajouter les refus automatiques fondes sur une limite de garantie claire, ge
 
 **Unseen holdout** compare les versions gelees sur 24 autres dossiers. Les filtres **Regressions** et **Amount precision** isolent les refus prematures et les montants avec des chiffres non nuls au-dela des centimes. Voir les [resultats et commandes](data/synthetic-holdout-unseen/RESULTS.md).
 
+**Unseen coverage retest** compare le candidat gele et le correctif de routage pour H204 et H205 sur ces memes dossiers. Voir les [resultats du retest](data/synthetic-holdout-unseen/RESULTS.md#coverage-safeguard-retest).
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.

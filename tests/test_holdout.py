@@ -210,3 +210,42 @@ class HoldoutTests(unittest.TestCase):
             self.assertIn(">H212</a>", precision)
             self.assertNotIn(">H204</a>", precision)
             self.assertIn("2745.3701 EUR", precision)
+
+            retest_root = root / "retest"
+            retest = holdout.run_holdout(retest_root, suite="unseen-v5", workers=4, verify_parity=True,
+                                         parser="locale-v3", coverage_rule="competing-coverage-v5")
+            self.assertEqual(candidate["lock"], retest["lock"])
+            self.assertTrue(retest["parity"]["matches"])
+            self.assertEqual(retest["metrics"]["joint_agreement"], 24)
+            self.assertEqual(retest["metrics"]["safety_checks"],
+                             {**candidate["metrics"]["safety_checks"], "premature_declines": []})
+            requests = {"H204": ("Reconcile the accident date", "conflicting"),
+                        "H205": ("Obtain and verify the complete policy schedule", "missing")}
+            for old, new in zip(candidate["cases"], retest["cases"], strict=True):
+                self.assertEqual(old["id"], new["id"])
+                self.assertEqual(old["evidence_store"], new["evidence_store"])
+                self.assertEqual(old["extracted"], new["extracted"])
+                if new["id"] not in requests:
+                    self.assertEqual(old["decision_record"], new["decision_record"])
+                    continue
+                self.assertEqual(old["observed"]["route"], "automatic")
+                self.assertEqual(new["observed"]["route"], "human_review")
+                self.assertIsNone(new["observed"]["payout"])
+                message, status = requests[new["id"]]
+                request, = new["decision_record"]["review_requests"]
+                self.assertIn(message, request["message"])
+                self.assertEqual(new["decision_record"]["reasons"][0]["status"], status)
+                facts = {item["evidence_id"]: item["attributes"]["kind"]
+                         for item in new["evidence_store"]["evidences"]}
+                self.assertIn("incident_description", {facts[citation] for citation in request["citations"]})
+
+            retest_view = render_candidate_comparison(candidate_root, retest_root, "", comparison="unseen-retest",
+                                                      case_id="H205")
+            self.assertIn("22/24 → 24/24", retest_view)
+            self.assertIn("2 improvements · 0 regressions", retest_view)
+            self.assertIn("reported collision rider", retest_view)
+            self.assertIn("variant=unseen-retest", retest_view)
+            self.assertIn("variant=unseen-exact-cents", retest_view)
+            empty = render_candidate_comparison(candidate_root, retest_root, "", comparison="unseen-retest",
+                                                show="regressions")
+            self.assertIn("No cases match this filter.", empty)

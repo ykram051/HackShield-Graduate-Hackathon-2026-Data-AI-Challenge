@@ -15,6 +15,7 @@ from vericlaim.evaluation_dashboard import (
     DEFAULT_GUARDED,
     DEFAULT_UNSEEN_BASELINE,
     DEFAULT_UNSEEN_CANDIDATE,
+    DEFAULT_UNSEEN_RETEST,
     render_evaluation,
     render_candidate_comparison,
     reopen_evaluation_source,
@@ -200,11 +201,12 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
     unseen_candidate = unseen_candidate_output if unseen_candidate_output is not None else DEFAULT_UNSEEN_CANDIDATE
     comparisons = {"parser": (evaluation, candidate), "coverage": (candidate, coverage),
                    "fresh": (fresh_baseline, fresh_candidate), "guarded": (fresh_candidate, guarded),
-                   "exact-cents": (guarded, exact), "unseen": (unseen_baseline, unseen_candidate)}
+                   "exact-cents": (guarded, exact), "unseen": (unseen_baseline, unseen_candidate),
+                   "unseen-retest": (unseen_candidate, DEFAULT_UNSEEN_RETEST)}
     variants = {"candidate": candidate, "coverage": coverage,
                 "fresh-baseline": fresh_baseline, "fresh-improved": fresh_candidate, "fresh-guarded": guarded,
                 "fresh-exact-cents": exact, "unseen-baseline": unseen_baseline,
-                "unseen-exact-cents": unseen_candidate}
+                "unseen-exact-cents": unseen_candidate, "unseen-retest": DEFAULT_UNSEEN_RETEST}
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
