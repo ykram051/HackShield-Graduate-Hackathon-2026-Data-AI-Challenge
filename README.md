@@ -64,6 +64,9 @@ contracts/               Contrats JSON de l'interface entre agents
 data/sample-claim/       Dossier synthetique de demonstration
 data/synthetic-dataset/  Cas, polices et contrat synthetiques
 data/vehide/             Instructions pour le dataset image principal
+results/                 Decisions exportees (format RESULTS_EXPECTATIONS) et projets de lettres
+src/vericlaim/           Prototype Python (intake, specialistes, controles, arbitre, revue, evaluation)
+tests/                   Tests unitaires et d'integration
 ```
 
 ## Prototype local
@@ -115,7 +118,31 @@ for case_id, snapshot_number in (("CLM-SYN-001", 1), ("CLM-SYN-002", 2)):
 
 Le devis initial doit afficher `1850 EUR` et le devis de remplacement `4200 EUR`. Pour les details sur les versions et le reexamen, voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md).
 
-Le [rapport public de soumission](output/pdf/vericlaim-results.pdf) presente l'equipe, l'architecture, les donnees, les regles de decision, les resultats, les couts, les limites et le parcours de revue. Les coordonnees personnelles restent hors du fork public.
+### Photos, versions du moteur et fichiers de resultats
+
+Le specialiste photo (`intake/images.py`) lit chaque photo jointe : format, empreinte SHA-256, date de prise de vue EXIF, lisibilite, zones de dommages au format d'annotation VehiDE ou VIA (`<photo>.annotations.json`, ou tout detecteur branche via `analyzers`) et reutilisation d'une photo deja soumise avec un autre dossier. Les controles photo citent C-01, C-03 ou C-04 et l'arbitre ne lit toujours que l'EvidenceStore. Chaque decision enregistre le nom du moteur et l'empreinte de ses fichiers sources :
+
+| Moteur | Contenu |
+| --- | --- |
+| `base` | Parcours d'origine (par defaut pour la demo, la revue et le laboratoire) |
+| `narrative-review-v6` | Lecture des formats locaux et garde-fous narratifs |
+| `image-evidence-v7` | v6 + photos (version gelee, premier essai) |
+| `image-evidence-v8` | v7 avec un test de quasi-doublon calibre ; recommande pour les resultats |
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.demo --engine image-evidence-v8
+.\.venv\Scripts\python.exe -m vericlaim.results            # results/example-decision.json, synthetic-cases.json, letters/
+.\.venv\Scripts\python.exe -m vericlaim.image_holdout       # jeu photo verrouille I01-I24 (v6 contre v7)
+.\.venv\Scripts\python.exe -m vericlaim.image_holdout_v8 --suite fresh      # jeu frais F01-F24 (v6, v7, v8)
+.\.venv\Scripts\python.exe -m vericlaim.image_holdout_v8 --suite v7-retest  # retest de v8 sur I01-I24
+.\.venv\Scripts\python.exe -m vericlaim.image_calibration   # calibration du seuil sur un jeu de developpement separe
+```
+
+Sur le jeu photo frais verrouille, v8 obtient **22/24**, sans escalade inutile, contre 15/24 pour le moteur sans photos et 17/24 pour v7. Les deux erreurs (recadrage de 1 %, dommage sur un autre axe) sont analysees dans les [resultats](data/synthetic-holdout-images-fresh/RESULTS.md). Les [projets de lettres](results/letters/) ne revelent jamais le routage fraude au client.
+
+### Rapport PDF
+
+Le [rapport de soumission](output/pdf/vericlaim-results.pdf) est regenere par `python -m vericlaim.report`, qui relance les tests, les jeux photo et l'export des resultats. Il couvre l'equipe, l'architecture, les donnees, les modeles, les modifications, le protocole, les metriques, les exemples d'erreurs, la fraude, le taux de revue, la latence, le cout, les limites et les ameliorations. Pour l'edition privee avec les noms et emails, copier `team.example.json` en `team.private.json` (ignore par git), le completer, puis executer `python -m vericlaim.report --team team.private.json`. Le fichier `output/pdf/vericlaim-report-private.pdf` reste hors du depot.
 
 ### Reexamen interactif
 

@@ -1,0 +1,6 @@
+{
+  "team": "Two Much Data",
+  "members": [
+    {"name": "First Last", "role": "Role", "email": "name@example.com"}
+  ]
+}
