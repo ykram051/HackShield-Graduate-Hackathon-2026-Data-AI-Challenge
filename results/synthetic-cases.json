@@ -1,0 +1,336 @@
+{
+  "summary": {
+    "engine": {
+      "name": "image-evidence-v8",
+      "sources": {
+        "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+        "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+        "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+        "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81",
+        "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+        "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+        "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+        "src/vericlaim/intake/image_match.py": "1daa1d6bc75205d6811ccafbfc8386feaafeda6d5c26c6c04b8a071ad48a641f",
+        "src/vericlaim/engines.py": "72b7a25ecd58f7f283b1a5f32471e378204afa2452231c9d4cbafc3b8f2f7a3c"
+      }
+    },
+    "agreement_with_expected_results": [
+      {
+        "claim_id": "CLM-SYN-001",
+        "decision": true,
+        "route": true,
+        "fraud_risk": true,
+        "required_clauses_cited": true
+      },
+      {
+        "claim_id": "CLM-SYN-002",
+        "decision": true,
+        "route": true,
+        "fraud_risk": true,
+        "required_clauses_cited": true
+      },
+      {
+        "claim_id": "CLM-SYN-003",
+        "decision": true,
+        "route": true,
+        "fraud_risk": true,
+        "required_clauses_cited": true
+      },
+      {
+        "claim_id": "CLM-SYN-004",
+        "decision": true,
+        "route": true,
+        "fraud_risk": true,
+        "required_clauses_cited": true
+      }
+    ],
+    "all_expected_fields_match": true,
+    "citations_resolved": true,
+    "latency_ms": {
+      "runs": 5,
+      "snapshots_per_run": 6,
+      "mean_per_run": 68.3,
+      "mean_per_snapshot": 11.4,
+      "note": "Includes archiving, schema validation and JSON export; local CPU only, no model calls."
+    }
+  },
+  "cases": {
+    "CLM-SYN-001": [
+      {
+        "claim_id": "CLM-SYN-001",
+        "decision": "covered",
+        "route": "automatic",
+        "fraud_score": 0,
+        "fraud_signals": [],
+        "eligible_amount_eur": 1550,
+        "citations": [
+          "ev-c-01-fe19b5a3f146c55e6ebe205f3ba020fb85dc94a9cac8e840e4089fbe9b310f85",
+          "ev-incident-type-0dbb9b5e771b1365139b4bde07841b469bcae99fd4d9f9311675dd5683cbe376",
+          "ev-incident-description-f669b8ef3f82ad69e18cdc0414812a556fe2b8e8ee12ea7d27850168da36f798",
+          "ev-incident-date-be8810df341ea1f90fef75d994bf78b42df8e1ccc881c7e8f504d5f9d6b05f82",
+          "ev-policy-effective-from-5eb4776ae3ff2a630c02c58442ad28af4827f6de5eacc2d285d81588b6e5d292",
+          "ev-policy-effective-to-a7d61af97a3b2df17da68d1c4b9ebcbcbfc94c1aaa1f5902574ea11f9e9445bb",
+          "ev-policy-coverage-83fb16acb1585e39918ef52b304739539a3e3cd213cf54b6c62391d94a28568b",
+          "ev-policy-coverage-a8d2905975eeb074c289bac8a91520d93eb9f2ad9fd76824bf29f79bbfee2675",
+          "ev-policy-coverage-cc32c2808b222cd7a507f950b62831c7d6b3059483821beae8049d55f4047f78",
+          "ev-c-03-565cfc447472e3f89cc0cc1e9e41151e4b72510d6f1d7ac0e45b07e07a87ff1b",
+          "ev-estimate-date-991a9353d43eedb186565101cb268446ee54db64277f9efcedbef0a3726ef83d",
+          "ev-estimate-amount-80de23a58a495c2fbeada73d64d639edc16b8524fb393b5fcea669e7beec398e",
+          "ev-estimate-currency-7d18c9ac32c42d7ba6eb27a96aa00dcef0d3547b16014097cde3f4a8e94f1a3b",
+          "ev-c-05-030e286deba26172c705ccc4134891eddcd3e234bd5507f45060ccc2f6f7584c",
+          "ev-policy-deductible-eur-da845a47742b300f0c71f047e91e82a455531ca10ba857d15cfeab09b195458c",
+          "ev-estimate-damage-area-de0d9b8cb6cbbe220d05e958352c4809c83946cc47ee30c861bf379507ec5d75",
+          "ev-image-damage-faafc819058784bd64ec42f4083c73c364bb2432e30def27a340f28acc2bd6d4"
+        ],
+        "cited_clauses": [
+          "C-01",
+          "C-03",
+          "C-05"
+        ],
+        "confidence": 1.0,
+        "needs_human_review": false,
+        "review_requests": [],
+        "explanation": "Collision couverte (C-01, C-03, C-05). Le montant éligible est le devis de 1 850 EUR moins la franchise de 300 EUR, soit 1 550 EUR. Les photos montrent des dommages compatibles avec la zone déclarée.",
+        "engine": {
+          "name": "image-evidence-v8",
+          "sources": {
+            "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+            "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+            "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+            "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81",
+            "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+            "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+            "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+            "src/vericlaim/intake/image_match.py": "1daa1d6bc75205d6811ccafbfc8386feaafeda6d5c26c6c04b8a071ad48a641f",
+            "src/vericlaim/engines.py": "72b7a25ecd58f7f283b1a5f32471e378204afa2452231c9d4cbafc3b8f2f7a3c"
+          }
+        },
+        "citations_resolved": true
+      }
+    ],
+    "CLM-SYN-002": [
+      {
+        "claim_id": "CLM-SYN-002",
+        "decision": "undetermined",
+        "route": "human_review",
+        "fraud_score": 0,
+        "fraud_signals": [],
+        "eligible_amount_eur": null,
+        "citations": [
+          "ev-c-03-840addefc1cd060b932e1ce79e298395176deb5a271603660f003fe943e71434",
+          "ev-incident-description-9d000f8bfb6865ce9607e2f5184d08e5402c95f2a7d7055980e1e95fbb3ef76f",
+          "ev-intake-estimate-missing-db335631454c7cf90dbda8b23650683e79b2008a6528615b9ca02f490d62ae3c",
+          "ev-attachment-ref-fa1ab1a81bb5eccdb2a397b06e9f8680c8c30fdd06837833dbe7c56603069886",
+          "ev-c-05-39d958867ab5f6b88a4221ab2c28dd17c72f45156a47ae61efa4983d35fb3e4e",
+          "ev-policy-deductible-eur-d244b8005123581f02b5e107e822b3b9a20ec85ec0b9bf8368b8cc9166c7c78f",
+          "ev-c-01-eed30840b80a51dcd9cddf3758881aa7e461318e40890ba6732dd6de98c68076",
+          "ev-image-damage-2b1805079a8eac456080376524cf4c1e5b0af824c1f8fbcfdd80cfb25ae6d3e2"
+        ],
+        "cited_clauses": [
+          "C-01",
+          "C-03",
+          "C-05"
+        ],
+        "confidence": 0.5,
+        "needs_human_review": true,
+        "review_requests": [
+          "Provide a readable repair estimate for the declared accident.",
+          "Provide photos showing the declared damage, or confirm the damage on inspection."
+        ],
+        "explanation": "Dossier transmis à un gestionnaire : The claim lacks complete repair evidence or an incident description; A current EUR estimate and policy deductible are required to calculate payment; The photos of the declared impact area show no visible damage.",
+        "engine": {
+          "name": "image-evidence-v8",
+          "sources": {
+            "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+            "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+            "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+            "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81",
+            "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+            "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+            "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+            "src/vericlaim/intake/image_match.py": "1daa1d6bc75205d6811ccafbfc8386feaafeda6d5c26c6c04b8a071ad48a641f",
+            "src/vericlaim/engines.py": "72b7a25ecd58f7f283b1a5f32471e378204afa2452231c9d4cbafc3b8f2f7a3c"
+          }
+        },
+        "citations_resolved": true
+      },
+      {
+        "claim_id": "CLM-SYN-002",
+        "decision": "undetermined",
+        "route": "human_review",
+        "fraud_score": 0,
+        "fraud_signals": [],
+        "eligible_amount_eur": null,
+        "citations": [
+          "ev-c-01-eed30840b80a51dcd9cddf3758881aa7e461318e40890ba6732dd6de98c68076",
+          "ev-incident-description-9d000f8bfb6865ce9607e2f5184d08e5402c95f2a7d7055980e1e95fbb3ef76f",
+          "ev-image-damage-2b1805079a8eac456080376524cf4c1e5b0af824c1f8fbcfdd80cfb25ae6d3e2"
+        ],
+        "cited_clauses": [
+          "C-01"
+        ],
+        "confidence": 0.5,
+        "needs_human_review": true,
+        "review_requests": [
+          "Provide photos showing the declared damage, or confirm the damage on inspection."
+        ],
+        "explanation": "Dossier transmis à un gestionnaire : The photos of the declared impact area show no visible damage.",
+        "engine": {
+          "name": "image-evidence-v8",
+          "sources": {
+            "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+            "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+            "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+            "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81",
+            "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+            "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+            "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+            "src/vericlaim/intake/image_match.py": "1daa1d6bc75205d6811ccafbfc8386feaafeda6d5c26c6c04b8a071ad48a641f",
+            "src/vericlaim/engines.py": "72b7a25ecd58f7f283b1a5f32471e378204afa2452231c9d4cbafc3b8f2f7a3c"
+          }
+        },
+        "citations_resolved": true
+      }
+    ],
+    "CLM-SYN-003": [
+      {
+        "claim_id": "CLM-SYN-003",
+        "decision": "undetermined",
+        "route": "fraud_review",
+        "fraud_score": 0.92,
+        "fraud_signals": [
+          "estimate_date_alignment",
+          "estimate_amount_alignment",
+          "image_reuse"
+        ],
+        "eligible_amount_eur": null,
+        "citations": [
+          "ev-c-01-93534054be6eb640cd1bfa2c78ad34c05cb72a64ff297801f06f10390fc8983e",
+          "ev-incident-type-ecb4e57abe1b26b1eec92cad76ecd2fde9fb6cdef5305fa506d632d62e59b55b",
+          "ev-incident-description-e3439a362785991728e72690f4fb3f7aa24f55d860a86e15e41713984feb982f",
+          "ev-incident-date-5cd59be5980c3ed3d4e0edb8840d26d61db7530b8bda32291b8dfa07c592fa19",
+          "ev-policy-effective-from-f51c132de26bac92c529722b70304b251eb335b2f37ee8affecf0b10e2e1f952",
+          "ev-policy-effective-to-b44455bc6f305c2c56438ca7299327ba19537f57b8bd1c21f27293083b498dad",
+          "ev-policy-coverage-a7eb7a58fb3eb21b64c9377e5f76b1ac56874eabf2340fe8228b3696da9879df",
+          "ev-c-04-a9ac11fb4a9a4d43aea4046f2a8e3c6f43785c51f255424bf044b41435c19e66",
+          "ev-estimate-date-9ce9daecdabbf0731e450baed6a550ccc77cd2b59a522ef455cfdc0a09e5a051",
+          "ev-form-amount-eur-b0ffa93d62981493fee3d4ba00944e407ba165c25dd3a3aa0faf01be7cee41ed",
+          "ev-estimate-amount-a5a1bc8b3a7143269443ba0d295f0e96128c7498e3c765e27d969caaf9e038c7",
+          "ev-estimate-currency-5152fad178ede404acb98f4a1e2e182352cbcb0f3c3a2b2f2c04a9c4d9f9fdb2",
+          "ev-image-prior-use-e60c416134e1afd4c5567ddd1b2b976038834de4adda96674768d71bfa9b8d2d"
+        ],
+        "cited_clauses": [
+          "C-01",
+          "C-04"
+        ],
+        "confidence": 0.5,
+        "needs_human_review": true,
+        "review_requests": [
+          "Verify whether this estimate belongs to the declared accident.",
+          "Verify whether the photo belongs to this accident; it matches a photo from an earlier claim."
+        ],
+        "explanation": "Dossier transmis à un gestionnaire pour une vérification complémentaire : The estimate date 2026-11-18 precedes the declared accident date 2026-11-25; The form reports EUR 9800 and the estimate reports EUR 1850; A submitted photo matches a photo already submitted with claim(s) CLM-SYN-001. Ces signaux ne constituent pas une preuve de fraude.",
+        "engine": {
+          "name": "image-evidence-v8",
+          "sources": {
+            "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+            "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+            "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+            "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81",
+            "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+            "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+            "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+            "src/vericlaim/intake/image_match.py": "1daa1d6bc75205d6811ccafbfc8386feaafeda6d5c26c6c04b8a071ad48a641f",
+            "src/vericlaim/engines.py": "72b7a25ecd58f7f283b1a5f32471e378204afa2452231c9d4cbafc3b8f2f7a3c"
+          }
+        },
+        "citations_resolved": true
+      },
+      {
+        "claim_id": "CLM-SYN-003",
+        "decision": "undetermined",
+        "route": "fraud_review",
+        "fraud_score": 0.6,
+        "fraud_signals": [
+          "image_reuse"
+        ],
+        "eligible_amount_eur": null,
+        "citations": [
+          "ev-c-03-31d2373f5d616a2f3e3ef4f46f9aac4df0b3a9013b65d2d27b520feb8a339e0f",
+          "ev-incident-description-e3439a362785991728e72690f4fb3f7aa24f55d860a86e15e41713984feb982f",
+          "ev-incident-date-5cd59be5980c3ed3d4e0edb8840d26d61db7530b8bda32291b8dfa07c592fa19",
+          "ev-estimate-date-9ce9daecdabbf0731e450baed6a550ccc77cd2b59a522ef455cfdc0a09e5a051",
+          "ev-earlier-estimate-45a00c2d5b8caa5f439c12a229b6e68127ff5a61dee7aaa4303cd3e562ac954f",
+          "ev-c-05-31802d83b9edebab3078fc0d98cd12d337a811bdfc2144a37c56c55dbaab8a51",
+          "ev-policy-deductible-eur-664761c8a7faffa565dde1a88c54cb13f1303c5d1c401ff97d2d9c62f528dcab",
+          "ev-c-04-a9ac11fb4a9a4d43aea4046f2a8e3c6f43785c51f255424bf044b41435c19e66",
+          "ev-image-prior-use-e60c416134e1afd4c5567ddd1b2b976038834de4adda96674768d71bfa9b8d2d"
+        ],
+        "cited_clauses": [
+          "C-03",
+          "C-04",
+          "C-05"
+        ],
+        "confidence": 0.5,
+        "needs_human_review": true,
+        "review_requests": [
+          "Provide a repair estimate for the current accident.",
+          "Verify whether the photo belongs to this accident; it matches a photo from an earlier claim."
+        ],
+        "explanation": "Dossier transmis à un gestionnaire pour une vérification complémentaire : The supplied estimate is for an earlier incident; A current EUR estimate and policy deductible are required to calculate payment; A submitted photo matches a photo already submitted with claim(s) CLM-SYN-001. Ces signaux ne constituent pas une preuve de fraude.",
+        "engine": {
+          "name": "image-evidence-v8",
+          "sources": {
+            "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+            "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+            "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+            "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81",
+            "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+            "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+            "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+            "src/vericlaim/intake/image_match.py": "1daa1d6bc75205d6811ccafbfc8386feaafeda6d5c26c6c04b8a071ad48a641f",
+            "src/vericlaim/engines.py": "72b7a25ecd58f7f283b1a5f32471e378204afa2452231c9d4cbafc3b8f2f7a3c"
+          }
+        },
+        "citations_resolved": true
+      }
+    ],
+    "CLM-SYN-004": [
+      {
+        "claim_id": "CLM-SYN-004",
+        "decision": "not_covered",
+        "route": "automatic",
+        "fraud_score": 0,
+        "fraud_signals": [],
+        "eligible_amount_eur": null,
+        "citations": [
+          "ev-c-02-5b5ff216cb76aa30326d1f8991e4995680a67eb61b5d572cd17899f74915132e",
+          "ev-incident-type-051a50289b9e72aeb55b4c9d1187f8de7b5914a298a05dfb7a3defc804262313",
+          "ev-incident-description-5a4ee4be63311b11111b19d91ae060dae31c3cd8fe7077b79325a21338e2a86f"
+        ],
+        "cited_clauses": [
+          "C-02"
+        ],
+        "confidence": 1.0,
+        "needs_human_review": false,
+        "review_requests": [],
+        "explanation": "Sinistre exclu de la garantie collision (C-02) : panne mécanique sans collision.",
+        "engine": {
+          "name": "image-evidence-v8",
+          "sources": {
+            "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+            "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+            "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+            "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81",
+            "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+            "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+            "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+            "src/vericlaim/intake/image_match.py": "1daa1d6bc75205d6811ccafbfc8386feaafeda6d5c26c6c04b8a071ad48a641f",
+            "src/vericlaim/engines.py": "72b7a25ecd58f7f283b1a5f32471e378204afa2452231c9d4cbafc3b8f2f7a3c"
+          }
+        },
+        "citations_resolved": true
+      }
+    ]
+  }
+}
