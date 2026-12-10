@@ -6,6 +6,7 @@ from test_intake import CLAIMS, POLICIES, by_kind
 from vericlaim.holdout import run_holdout
 from vericlaim.intake.archive import DocumentArchive
 from vericlaim.intake.evidence import build_evidence_store
+from vericlaim.intake.exact_cent_estimate import recover_exact_cent_fields
 from vericlaim.intake.locale_estimate import recover_locale_fields
 
 
@@ -46,3 +47,25 @@ class LocaleEstimateTests(unittest.TestCase):
             (output / "holdout.json").write_text('{"parser": {"name": "frozen"}}', encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "different parser"):
                 run_holdout(output, parser="locale-v2")
+
+    def test_exact_cent_parser_accepts_only_zero_tail_without_changing_cents(self):
+        for total, expected in (
+            ("3125.000 EUR", 3125), ("3125.1200 EUR", 3125.12), ("3\u202f125,4500 €", 3125.45),
+            ("3125.001 EUR", None), ("3125.0001 EUR", None), ("3125.1201 EUR", None),
+            ("3125.000 EUR\nMontant total TTC: 3126 EUR", None),
+        ):
+            with self.subTest(total=total), TemporaryDirectory() as directory:
+                root = Path(directory)
+                raw = f"Montant total TTC: {total}\nDate du devis: 2027-06-21\n".encode()
+                (root / "estimate.txt").write_bytes(raw)
+                archive = DocumentArchive(root / "documents")
+                store = build_evidence_store(CLAIMS[0], POLICIES[0], ["estimate.txt"], fixture_dir=root, archive=archive)
+                fixed = recover_exact_cent_fields(store, archive)
+                if expected is None:
+                    self.assertEqual(fixed, store)
+                    self.assertEqual(fixed["consistency"]["issues"], ["estimate_malformed"])
+                    continue
+                fact = by_kind(fixed, "estimate_amount")
+                self.assertEqual(fact["attributes"]["value"], expected)
+                self.assertEqual(fact["attributes"]["passage"], f"Montant total TTC: {total}")
+                self.assertEqual(archive.reopen(fact), (raw, "L1"))

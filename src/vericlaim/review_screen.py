@@ -9,6 +9,7 @@ from vericlaim.evaluation_dashboard import (
     DEFAULT_CANDIDATE,
     DEFAULT_COVERAGE,
     DEFAULT_EVALUATION,
+    DEFAULT_EXACT_CENTS,
     DEFAULT_FRESH_BASELINE,
     DEFAULT_FRESH_CANDIDATE,
     DEFAULT_GUARDED,
@@ -183,7 +184,8 @@ def render_review(session, case_id, token, error=""):
 
 
 def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=None, candidate_output=None,
-                 coverage_output=None, fresh_baseline_output=None, fresh_candidate_output=None, guarded_output=None):
+                 coverage_output=None, fresh_baseline_output=None, fresh_candidate_output=None, guarded_output=None,
+                 exact_cents_output=None):
     token = token_urlsafe(32)
     evaluation = evaluation_output if evaluation_output is not None else DEFAULT_EVALUATION
     candidate = candidate_output if candidate_output is not None else DEFAULT_CANDIDATE
@@ -191,10 +193,13 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
     fresh_baseline = fresh_baseline_output if fresh_baseline_output is not None else DEFAULT_FRESH_BASELINE
     fresh_candidate = fresh_candidate_output if fresh_candidate_output is not None else DEFAULT_FRESH_CANDIDATE
     guarded = guarded_output if guarded_output is not None else DEFAULT_GUARDED
+    exact = exact_cents_output if exact_cents_output is not None else DEFAULT_EXACT_CENTS
     comparisons = {"parser": (evaluation, candidate), "coverage": (candidate, coverage),
-                   "fresh": (fresh_baseline, fresh_candidate), "guarded": (fresh_candidate, guarded)}
+                   "fresh": (fresh_baseline, fresh_candidate), "guarded": (fresh_candidate, guarded),
+                   "exact-cents": (guarded, exact)}
     variants = {"candidate": candidate, "coverage": coverage,
-                "fresh-baseline": fresh_baseline, "fresh-improved": fresh_candidate, "fresh-guarded": guarded}
+                "fresh-baseline": fresh_baseline, "fresh-improved": fresh_candidate, "fresh-guarded": guarded,
+                "fresh-exact-cents": exact}
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15

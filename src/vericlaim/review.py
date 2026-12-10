@@ -218,13 +218,15 @@ def main():
     serve.add_argument("--fresh-baseline-output", type=Path, help="Directory containing paired baseline reports on the fresh holdout.")
     serve.add_argument("--fresh-candidate-output", type=Path, help="Directory containing paired improved reports on the fresh holdout.")
     serve.add_argument("--guarded-output", type=Path, help="Directory containing paired review-safeguard reports.")
+    serve.add_argument("--exact-cents-output", type=Path, help="Directory containing paired exact-cent reports.")
     args = parser.parse_args()
     if args.command == "serve":
         from vericlaim.review_screen import serve_review
         serve_review(args.output, args.port, scan_engine=args.ocr_engine,
                      evaluation_output=args.evaluation_output, candidate_output=args.candidate_output,
                      coverage_output=args.coverage_output, fresh_baseline_output=args.fresh_baseline_output,
-                     fresh_candidate_output=args.fresh_candidate_output, guarded_output=args.guarded_output)
+                     fresh_candidate_output=args.fresh_candidate_output, guarded_output=args.guarded_output,
+                     exact_cents_output=args.exact_cents_output)
         return
     case_id = f"CLM-SYN-{args.case}"
     try:

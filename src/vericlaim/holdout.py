@@ -30,7 +30,7 @@ CLAUSES = FIXTURES / "contracts" / "auto-policy-synthetic.md"
 FIELDS = ("estimate_date", "estimate_amount", "estimate_currency")
 OUTCOMES = ("decision", "route", "payout", "error")
 STAGES = ("intake", "checks", "arbiter")
-PARSERS = ("frozen", "locale-v2")
+PARSERS = ("frozen", "locale-v2", "locale-v3")
 COVERAGE_RULES = ("frozen", "clear-exclusion-v3", "guarded-exclusion-v4")
 PARITY_FIELDS = ("observed", "decision_record", "evidence_store", "extracted", "intake_issues", "error_detail", "fixture")
 
@@ -118,7 +118,11 @@ def _execute(case, directory, archive, clause_text, clause_version, parser, cove
             claim, policy, references, fixture_dir=directory, archive=archive,
             claim_version=claim_version, policy_version=policy_version,
         )
-        if parser == "locale-v2":
+        if parser == "locale-v3":
+            from vericlaim.intake.exact_cent_estimate import recover_exact_cent_fields
+
+            intake = recover_exact_cent_fields(intake, archive)
+        elif parser == "locale-v2":
             from vericlaim.intake.locale_estimate import recover_locale_fields
 
             intake = recover_locale_fields(intake, archive)
@@ -351,13 +355,21 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
     lock_path = suite_path / "lock.json"
     lock = json.loads(lock_path.read_bytes())
     variant = {"parser": parser, "coverage_rule": coverage_rule}
-    extension = None
+    extension = exact_lock = None
+    if parser == "locale-v3" and (suite != "fresh-v3" or coverage_rule != "guarded-exclusion-v4"):
+        raise ValueError("exact-cent parser is locked to the fresh holdout with review safeguards")
     if coverage_rule == "guarded-exclusion-v4":
         if suite != "fresh-v3":
             raise ValueError("guarded candidate is locked to the fresh holdout")
-        extension = json.loads((suite_path / "guarded-v4.lock.json").read_bytes())
+        extension_path = suite_path / "guarded-v4.lock.json"
+        extension = json.loads(extension_path.read_bytes())
         _verified(lock_path, extension["parent_lock_sha256"])
-        if variant != extension["variant"]:
+        if parser == "locale-v3":
+            exact_lock = json.loads((suite_path / "exact-cents-v5.lock.json").read_bytes())
+            _verified(extension_path, exact_lock["parent_lock_sha256"])
+            for relative, digest in exact_lock["rules"].items():
+                _verified(ROOT / relative, digest)
+        if variant != (exact_lock or extension)["variant"]:
             raise ValueError("parser and coverage rule do not match the guarded candidate lock")
         for relative, digest in extension["rules"].items():
             _verified(ROOT / relative, digest)
@@ -385,6 +397,8 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
     parser_version = {"name": parser}
     if parser == "locale-v2":
         parser_version["sha256"] = _digest((ROOT / "src/vericlaim/intake/locale_estimate.py").read_bytes())
+    elif exact_lock is not None:
+        parser_version["sha256"] = exact_lock["rules"]["src/vericlaim/intake/exact_cent_estimate.py"]
     coverage_version = {"name": coverage_rule}
     if coverage_rule == "clear-exclusion-v3":
         coverage_version["sha256"] = _digest((ROOT / "src/vericlaim/decision/clear_policy_decline.py").read_bytes())
@@ -437,7 +451,9 @@ def main():
     args = parser.parse_args()
     if args.workers < 1 or (args.verify_parity and args.workers == 1):
         parser.error("use a positive worker count, and at least two workers for parity verification")
-    if args.coverage_rule == "guarded-exclusion-v4":
+    if args.parser == "locale-v3":
+        default_directory = "vericlaim-fresh-exact-cents"
+    elif args.coverage_rule == "guarded-exclusion-v4":
         default_directory = "vericlaim-fresh-guarded"
     elif args.suite == "fresh-v3":
         default_directory = "vericlaim-fresh-baseline" if args.coverage_rule == "frozen" else "vericlaim-fresh-improved"

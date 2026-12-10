@@ -150,5 +150,20 @@ class HoldoutTests(unittest.TestCase):
             self.assertIn("2 improvements · 0 regressions", comparison)
             self.assertIn("Obtain and verify the complete policy schedule", comparison)
             self.assertIn("variant=fresh-guarded", comparison)
+            exact_path = root / "exact"
+            exact = holdout.run_holdout(exact_path, suite="fresh-v3", workers=4, verify_parity=True,
+                                        parser="locale-v3", coverage_rule="guarded-exclusion-v4")
+            self.assertTrue(exact["parity"]["matches"])
+            self.assertEqual(exact["metrics"]["joint_agreement"], 24)
+            for previous, current in zip(guarded["cases"], exact["cases"], strict=True):
+                if previous["id"] == "H123":
+                    self.assertEqual(current["observed"]["payout"], 2725)
+                else:
+                    self.assertEqual(previous["decision_record"], current["decision_record"])
+                    self.assertEqual(previous["evidence_store"], current["evidence_store"])
+            view = render_candidate_comparison(repaired, exact_path, "", comparison="exact-cents", case_id="H123")
+            self.assertIn("23/24 → 24/24", view)
+            self.assertIn("3125.000 EUR", view)
+            self.assertIn("variant=fresh-exact-cents", view)
             with self.assertRaisesRegex(ValueError, "locked variant"):
                 holdout.run_holdout(root / "unlocked", suite="fresh-v3", parser="locale-v2")

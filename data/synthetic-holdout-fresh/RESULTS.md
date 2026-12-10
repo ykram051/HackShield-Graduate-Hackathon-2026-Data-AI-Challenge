@@ -52,3 +52,15 @@ Joint agreement was **18/24** with the original baseline, **21/24** with the fro
 ```
 
 Open **Evaluation → Review safeguard retest** to compare the two decisions, review requests and archived narrative. **Fresh holdout** still shows the original baseline versus frozen improved version.
+
+## Exact-cent retest
+
+The `locale-v3` parser is separately locked at commit `7d83b6f`. It retains the same safeguards and accepts extra fractional places only when every digit after cents is zero. The parser preserves the original passage and source locator. Values such as `3125.001 EUR` and `3125.1201 EUR` still require review. A value such as `3125.1200 EUR` retains its 12 cents.
+
+H123 moved from human review to automatic coverage for **€2,725** using the archived `3125.000 EUR` estimate and a €400 deductible. The other 23 decisions and EvidenceStores were identical to the guarded run. Agreement rose from **23/24 to 24/24**, and readable extraction from **50/54 to 52/54**. Both execution modes matched all 24 cases. This is a targeted retest on known cases.
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.holdout --suite fresh-v3 --workers 4 --verify-parity --parser locale-v3 --coverage-rule guarded-exclusion-v4
+```
+
+Open **Evaluation → Exact-cent retest → H123** to see the decision change and open the original PDF passage. The previous frozen versions and reports remain separate.
