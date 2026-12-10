@@ -11,6 +11,7 @@ from vericlaim.evaluation_dashboard import (
     DEFAULT_EVALUATION,
     DEFAULT_FRESH_BASELINE,
     DEFAULT_FRESH_CANDIDATE,
+    DEFAULT_GUARDED,
     render_evaluation,
     render_candidate_comparison,
     reopen_evaluation_source,
@@ -182,17 +183,18 @@ def render_review(session, case_id, token, error=""):
 
 
 def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=None, candidate_output=None,
-                 coverage_output=None, fresh_baseline_output=None, fresh_candidate_output=None):
+                 coverage_output=None, fresh_baseline_output=None, fresh_candidate_output=None, guarded_output=None):
     token = token_urlsafe(32)
     evaluation = evaluation_output if evaluation_output is not None else DEFAULT_EVALUATION
     candidate = candidate_output if candidate_output is not None else DEFAULT_CANDIDATE
     coverage = coverage_output if coverage_output is not None else DEFAULT_COVERAGE
     fresh_baseline = fresh_baseline_output if fresh_baseline_output is not None else DEFAULT_FRESH_BASELINE
     fresh_candidate = fresh_candidate_output if fresh_candidate_output is not None else DEFAULT_FRESH_CANDIDATE
+    guarded = guarded_output if guarded_output is not None else DEFAULT_GUARDED
     comparisons = {"parser": (evaluation, candidate), "coverage": (candidate, coverage),
-                   "fresh": (fresh_baseline, fresh_candidate)}
+                   "fresh": (fresh_baseline, fresh_candidate), "guarded": (fresh_candidate, guarded)}
     variants = {"candidate": candidate, "coverage": coverage,
-                "fresh-baseline": fresh_baseline, "fresh-improved": fresh_candidate}
+                "fresh-baseline": fresh_baseline, "fresh-improved": fresh_candidate, "fresh-guarded": guarded}
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15

@@ -35,3 +35,20 @@ After the README setup:
 ```
 
 Open **Evaluation → Fresh holdout → Regressions**. H104 and H106 show the cited decision reasons and the archived narrative that calls for review. The original 26-case reports are separate and remain available.
+
+## Safeguard retest on the same cases
+
+The opt-in `guarded-exclusion-v4` candidate has its own lock at commit `8964d22`. It routes otherwise automatic collision decisions to human review when the cited narrative clearly flags a disputed date or a potentially incomplete policy schedule. The safeguard checks explicit narrative phrases and has not been validated on a new unseen suite.
+
+| Case | Frozen improved version | Guarded candidate |
+| --- | --- | --- |
+| H104 | Automatic decline | Human review. Reconcile the accident date with the competing accounts. |
+| H106 | Automatic decline | Human review. Obtain the complete policy schedule and verify applicable endorsements. |
+
+Joint agreement was **18/24** with the original baseline, **21/24** with the frozen improved version, and **23/24** with the guarded candidate. Automatic-route precision was **8/10 → 8/8** from the improved version to the guarded candidate. The other 22 decisions and all 24 EvidenceStores were identical to the improved version. H123 still needs review because the parser rejects `3125.000 EUR`.
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.holdout --suite fresh-v3 --workers 4 --verify-parity --parser locale-v2 --coverage-rule guarded-exclusion-v4
+```
+
+Open **Evaluation → Review safeguard retest** to compare the two decisions, review requests and archived narrative. **Fresh holdout** still shows the original baseline versus frozen improved version.

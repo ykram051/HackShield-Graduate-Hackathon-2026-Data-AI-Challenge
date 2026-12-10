@@ -146,6 +146,8 @@ Pour ajouter les refus automatiques fondes sur une limite de garantie claire, ge
 
 **Fresh holdout** compare les deux versions gelees sur 24 nouveaux dossiers synthetiques. Le filtre **Regressions** isole les nouvelles erreurs. Voir les [resultats et commandes](data/synthetic-holdout-fresh/RESULTS.md).
 
+**Review safeguard retest** compare la version amelioree gelee au candidat qui renvoie les dates contestees et les contrats potentiellement incomplets a la revue. La vue **Fresh holdout** conserve la comparaison originale. Voir le [retest sur les memes cas](data/synthetic-holdout-fresh/RESULTS.md#safeguard-retest-on-the-same-cases).
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.

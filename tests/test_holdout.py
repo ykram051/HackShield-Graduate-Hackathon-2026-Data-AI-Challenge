@@ -110,7 +110,7 @@ class HoldoutTests(unittest.TestCase):
     def test_fresh_locked_versions_expose_the_two_regressions(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            before, after = root / "before", root / "after"
+            before, after, repaired = root / "before", root / "after", root / "repaired"
             frozen = holdout.run_holdout(before, suite="fresh-v3", workers=4, verify_parity=True)
             improved = holdout.run_holdout(after, suite="fresh-v3", workers=4, verify_parity=True,
                                           parser="locale-v2", coverage_rule="clear-exclusion-v3")
@@ -131,5 +131,24 @@ class HoldoutTests(unittest.TestCase):
             raw, mime = reopen_evaluation_source(after, "parallel", "H106", fact["evidence_id"])
             self.assertEqual(mime, "text/plain; charset=utf-8")
             self.assertIn(b"pending collision endorsement", raw)
+            guarded = holdout.run_holdout(repaired, suite="fresh-v3", workers=4, verify_parity=True,
+                                         parser="locale-v2", coverage_rule="guarded-exclusion-v4")
+            self.assertEqual(guarded["lock"], frozen["lock"])
+            self.assertTrue(guarded["parity"]["matches"])
+            self.assertEqual(guarded["metrics"]["joint_agreement"], 23)
+            for previous, current in zip(improved["cases"], guarded["cases"], strict=True):
+                self.assertEqual(previous["evidence_store"], current["evidence_store"])
+                if previous["id"] in ("H104", "H106"):
+                    self.assertEqual(previous["observed"]["decision"], "not_covered")
+                    self.assertEqual(current["observed"]["route"], "human_review")
+                    self.assertIsNone(current["observed"]["payout"])
+                    self.assertTrue(current["decision_record"]["review_requests"])
+                else:
+                    self.assertEqual(previous["decision_record"], current["decision_record"])
+            comparison = render_candidate_comparison(after, repaired, "", comparison="guarded", case_id="H106")
+            self.assertIn("21/24 → 23/24", comparison)
+            self.assertIn("2 improvements · 0 regressions", comparison)
+            self.assertIn("Obtain and verify the complete policy schedule", comparison)
+            self.assertIn("variant=fresh-guarded", comparison)
             with self.assertRaisesRegex(ValueError, "locked variant"):
                 holdout.run_holdout(root / "unlocked", suite="fresh-v3", parser="locale-v2")
