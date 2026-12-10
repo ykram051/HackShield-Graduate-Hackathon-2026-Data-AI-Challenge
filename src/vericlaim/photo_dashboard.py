@@ -7,6 +7,10 @@ from urllib.parse import urlencode
 from vericlaim.evaluation_dashboard import _STYLE, _table, _text, _value
 from vericlaim.image_retest import BASELINE, CANDIDATE, DEFAULT_OUTPUT
 from vericlaim.intake.archive import DocumentArchive
+from vericlaim.photo_holdout import DEFAULT_OUTPUT as FRESH_OUTPUT
+
+
+PHOTO_COMPARISONS = {"photos": DEFAULT_OUTPUT, "photos-fresh": FRESH_OUTPUT}
 
 
 def _reports(root):
@@ -14,9 +18,9 @@ def _reports(root):
     return tuple(document["engines"][engine] for engine in (BASELINE, CANDIDATE))
 
 
-def _source_url(engine, case, fact):
+def _source_url(comparison, engine, case, fact):
     return _text("/evaluation/photo-source?" + urlencode({
-        "engine": engine, "case": case, "id": fact["evidence_id"],
+        "comparison": comparison, "engine": engine, "case": case, "id": fact["evidence_id"],
     }))
 
 
@@ -44,7 +48,7 @@ def _outcome(values):
     return f'{_value(values["decision"])} · {_value(values["route"])}{payout}'
 
 
-def _detail(engine, row, by_case):
+def _detail(comparison, engine, row, by_case):
     decision = row["decision_record"]
     facts = {fact["evidence_id"]: fact for fact in _facts(row)}
     case = row["id"]
@@ -56,7 +60,7 @@ def _detail(engine, row, by_case):
     photo_links = []
 
     def add_photo(item, owner):
-        url = _source_url(engine, owner, item)
+        url = _source_url(comparison, engine, owner, item)
         caption = f'{owner} · {item["source_ref"]}'
         photo_links.append(f'<figure><a href="{url}"><img src="{url}" alt="{_text(caption)}"></a>'
                            f'<figcaption>{_text(caption)}</figcaption></figure>')
@@ -64,18 +68,22 @@ def _detail(engine, row, by_case):
     for ref in citations:
         fact = facts[ref]
         if fact["attributes"].get("document_version"):
-            links.append(f'<li><a href="{_source_url(engine, case, fact)}">{_text(fact["claim"])}</a></li>')
+            links.append(f'<li><a href="{_source_url(comparison, engine, case, fact)}">{_text(fact["claim"])}</a></li>')
     for fact in facts.values():
         attrs = fact["attributes"]
         if attrs["kind"] == "image_file":
             add_photo(fact, case)
-        elif attrs["kind"] == "image_prior_use" and attrs["value"]["match"] == "crop_aligned":
+        elif attrs["kind"] == "image_prior_use":
             value = attrs["value"]
             prior = value["claim_id"].removeprefix("IMG-")
             for previous in _facts(by_case[prior]):
                 if previous["attributes"]["kind"] == "image_file" and previous["source_ref"] == value["photo"]:
-                    current_distance = value["distance"] / 1000
-                    links.append(f'<li>Centered-crop match to {_text(prior)} · aligned distance {current_distance:.3f}</li>')
+                    if value["match"] == "crop_aligned":
+                        current_distance = value["distance"] / 1000
+                        links.append(f'<li>Centered-crop match to {_text(prior)} · aligned distance {current_distance:.3f}</li>')
+                    else:
+                        match = value["match"].replace("_", " ").capitalize()
+                        links.append(f'<li>{_text(match)} match to {_text(prior)}</li>')
                     add_photo(previous, prior)
     return (f'<article><h3>{engine}</h3><p>{_outcome(row["observed"])}</p>'
             f'<p>Review score {decision["fraud_score"]:.2f}</p><ul>{reasons}{requests}</ul>'
@@ -83,21 +91,30 @@ def _detail(engine, row, by_case):
             f'<div class="photo-pair">{"".join(photo_links)}</div></article>')
 
 
-def render_photo_retest(css, *, show="changed", case_id=None, root=DEFAULT_OUTPUT):
+def render_photo_retest(css, *, show="changed", case_id=None, root=None, comparison="photos"):
+    fresh = comparison == "photos-fresh"
+    root = root if root is not None else PHOTO_COMPARISONS[comparison]
     filters = {"changed": "Changed cases", "regressions": "Regressions", "all": "All cases"}
+    errors = {"missed-reviews": ("Missed reviews", "missed_reviews"),
+              "unnecessary-escalations": ("Unnecessary escalations", "unnecessary_escalations")}
+    filters.update({key: label for key, (label, _) in errors.items()})
     if show not in filters:
         raise ValueError("unknown photo comparison filter")
+    title = "Fresh photo holdout" if fresh else "Photo retest"
     header = (
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-        f'<title>Photo retest</title><style>{css}{_STYLE}'
+        f'<title>{title}</title><style>{css}{_STYLE}'
         '.photo-pair{display:flex;flex-wrap:wrap}.photo-pair figure{width:min(180px,100%);margin:8px}'
         '.photo-pair img{width:100%;height:auto}</style><main class="dashboard">'
-        '<header><h1>Photo retest</h1><nav><a href="/evaluation">Evaluation</a></nav></header>'
+        f'<header><h1>{title}</h1><nav><a href="/evaluation">Evaluation</a>'
+        '<a href="/evaluation?comparison=photos">Photo retest</a>'
+        '<a href="/evaluation?comparison=photos-fresh">Fresh photo holdout</a></nav></header>'
     )
     try:
         old, new = _reports(root)
     except (OSError, ValueError, KeyError):
-        return header + '<p>Generate both photo runs with <code>python -m vericlaim.image_retest</code>.</p></main></html>'
+        module = "photo_holdout" if fresh else "image_retest"
+        return header + f'<p>Generate both photo runs with <code>python -m vericlaim.{module}</code>.</p></main></html>'
     before, after = ({row["id"]: row for row in run["rows"]} for run in (old, new))
     if before.keys() != after.keys() or any(before[key]["expected"] != after[key]["expected"] for key in before):
         raise ValueError("photo retest reports do not contain the same cases and labels")
@@ -106,15 +123,20 @@ def render_photo_retest(css, *, show="changed", case_id=None, root=DEFAULT_OUTPU
     nav = []
     for key, label in filters.items():
         count = f" ({len(regressions)})" if key == "regressions" else ""
-        nav.append(f'<a href="/evaluation?comparison=photos&amp;show={key}">{label}{count}</a>')
+        if key in errors:
+            count = f' ({len(new["summary"][errors[key][1]])})'
+        nav.append(f'<a href="/evaluation?comparison={comparison}&amp;show={key}">{label}{count}</a>')
     rows = []
     for key, old_row in before.items():
         new_row = after[key]
         changed = old_row["observed"] != new_row["observed"]
         if show == "regressions" and key not in regressions or show == "changed" and not changed:
             continue
-        href = _text("/evaluation?" + urlencode({"comparison": "photos", "show": show, "case": key}) + "#case")
-        status = "Regression" if key in regressions else "Corrected" if key in improvements else "Changed" if changed else "Unchanged"
+        if show in errors and key not in new["summary"][errors[show][1]]:
+            continue
+        href = _text("/evaluation?" + urlencode({"comparison": comparison, "show": show, "case": key}) + "#case")
+        status = ("Regression" if key in regressions else "Corrected" if key in improvements
+                  else "Still disagrees" if not new_row["match"] else "Changed" if changed else "Unchanged")
         rows.append(f'<tr><th scope="row"><a href="{href}">{_text(key)}</a></th>'
                     f'<td>{_outcome(new_row["expected"])}</td><td>{_outcome(old_row["observed"])}</td>'
                     f'<td>{_outcome(new_row["observed"])}</td><td>{status}</td></tr>')
@@ -122,8 +144,11 @@ def render_photo_retest(css, *, show="changed", case_id=None, root=DEFAULT_OUTPU
     if case_id:
         if case_id not in before:
             raise ValueError("unknown photo case")
-        detail = (f'<section id="case"><h2>{_text(case_id)}</h2><div class="columns">'
-                  + _detail(BASELINE, before[case_id], before) + _detail(CANDIDATE, after[case_id], after)
+        rationale = after[case_id].get("reference_rationale")
+        explanation = f'<p><strong>Locked reference</strong> · {_text(rationale)}</p>' if rationale else ""
+        detail = (f'<section id="case"><h2>{_text(case_id)}</h2>{explanation}<div class="columns">'
+                  + _detail(comparison, BASELINE, before[case_id], before)
+                  + _detail(comparison, CANDIDATE, after[case_id], after)
                   + '</div></section>')
     summary_rows = []
     for label, key in (("Outcome agreement", "outcome_matches"), ("Missed reviews", "missed_reviews"),
@@ -133,10 +158,12 @@ def render_photo_retest(css, *, show="changed", case_id=None, root=DEFAULT_OUTPU
             (len(a), len(b)) if isinstance(a, list) else (a, b))
         summary_rows.append(f'<tr><th scope="row">{label}</th><td>{values[0]}</td><td>{values[1]}</td></tr>')
     return (
-        header + '<section><h2>Same locked 24 cases</h2><p>Retest after reviewing F09 and F10.</p>'
+        header + '<section><h2>24 locked cases</h2>'
+        + ('<p>New crops, camera views and controls locked before either engine ran.</p>' if fresh
+           else '<p>Retest after reviewing F09 and F10.</p>')
         + f'<p><strong>{len(improvements)} improvements · {len(regressions)} regressions</strong></p>'
-        + _table(("Measure", "Frozen v8", "Candidate v9"), summary_rows) + '</section>'
+        + _table(("Measure", "Frozen v8", "Frozen v9" if fresh else "Candidate v9"), summary_rows) + '</section>'
         + f'<section><h2>Case outcomes</h2><nav class="filters">{" ".join(nav)}</nav>'
-        + (_table(("Case", "Expected", "Frozen v8", "Candidate v9", "Result"), rows)
+        + (_table(("Case", "Expected", "Frozen v8", "Frozen v9" if fresh else "Candidate v9", "Result"), rows)
            if rows else "<p>No cases match this filter.</p>") + '</section>' + detail + '</main></html>'
     )

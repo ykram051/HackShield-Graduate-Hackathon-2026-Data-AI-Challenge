@@ -260,6 +260,7 @@ def render_evaluation(root, css, *, selected="all", case_id=None):
         '<a href="/evaluation?comparison=narratives">Narrative holdout</a>'
         '<a href="/evaluation?comparison=narrative-retest">Narrative routing retest</a>'
         '<a href="/evaluation?comparison=photos">Photo retest</a>'
+        '<a href="/evaluation?comparison=photos-fresh">Fresh photo holdout</a>'
         '<a href="/evaluation?comparison=unseen">Unseen holdout</a></nav></header>'
         '<section class="intro"><h1>Holdout evaluation</h1><p>Compare serial and parallel execution and inspect the sources behind each result.</p></section>'
     )

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from vericlaim import image_holdout, image_holdout_v8, image_retest
+from vericlaim import image_holdout, image_holdout_v8, image_retest, photo_holdout
 from vericlaim.photo_dashboard import render_photo_retest, reopen_photo_source
 
 
@@ -66,6 +66,37 @@ class ImageHoldoutTests(unittest.TestCase):
                 self.assertEqual(mime, "image/jpeg")
                 self.assertEqual(raw, (root / "fixtures" / case / filename).read_bytes())
             self.assertIn("No cases match this filter.", render_photo_retest("", show="regressions", root=root))
+
+    def test_frozen_photo_engines_on_fresh_crops_and_views(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = photo_holdout.run(root)
+            old, new = [result["engines"][engine] for engine in (image_retest.BASELINE, image_retest.CANDIDATE)]
+            self.assertEqual((old["summary"]["outcome_matches"], new["summary"]["outcome_matches"]), (13, 18))
+            self.assertEqual(new["summary"]["missed_reviews"], ["P07", "P08", "P10", "P12", "P20"])
+            self.assertEqual(old["summary"]["unnecessary_escalations"], ["P21"])
+            self.assertEqual(new["summary"]["unnecessary_escalations"], ["P21"])
+            self.assertEqual(new["summary"]["unresolved_citations"], 0)
+            self.assertEqual(len(new["rows"]), 24)
+            for left, right in zip(old["rows"], new["rows"], strict=True):
+                self.assertEqual((left["id"], left["expected"]), (right["id"], right["expected"]))
+                self.assertFalse(left["match"] and not right["match"])
+            options = {"root": root, "comparison": "photos-fresh"}
+            misses = render_photo_retest("", show="missed-reviews", case_id="P10", **options)
+            self.assertIn("5 improvements · 0 regressions", misses)
+            self.assertIn("Asymmetric crop", misses)
+            self.assertIn(">P20</a>", misses)
+            self.assertNotIn(">P21</a>", misses)
+            escalations = render_photo_retest("", show="unnecessary-escalations", case_id="P21", **options)
+            self.assertIn("Near duplicate match to P01", escalations)
+            self.assertIn("comparison=photos-fresh", escalations)
+            self.assertNotIn(">P20</a>", escalations)
+            lookalike = next(row for row in new["rows"] if row["id"] == "P21")
+            image = next(fact for fact in lookalike["evidence_store"]["evidences"]
+                         if fact["attributes"]["kind"] == "image_file")
+            raw, mime = reopen_photo_source(image_retest.CANDIDATE, "P21", image["evidence_id"], root)
+            self.assertEqual(mime, "image/jpeg")
+            self.assertEqual(raw, (root / "fixtures" / "P21" / "p21-1.jpg").read_bytes())
 
 
 if __name__ == "__main__":
