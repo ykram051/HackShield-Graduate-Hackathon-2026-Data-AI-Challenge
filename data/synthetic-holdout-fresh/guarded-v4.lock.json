@@ -1,0 +1,10 @@
+{
+  "parent_lock_sha256": "d4e277f3585f70bf71bd0da7561d7034ae12251ff4dca17ea0f8b5c6fe24ed0c",
+  "variant": {
+    "parser": "locale-v2",
+    "coverage_rule": "guarded-exclusion-v4"
+  },
+  "rules": {
+    "src/vericlaim/decision/guarded_policy_decline.py": "dbb90bdc053ef699d4ed4d7197c935a9478cfcf6b2349dfea5dda5e247fd89e9"
+  }
+}
