@@ -1,0 +1,31 @@
+{
+  "suite_id": "unseen-v5",
+  "baseline": "1f777dc67979480b658b82291332cf439f5cdca0",
+  "candidate": "d03e38335e87be76589dab30de5c0bd1398a8248",
+  "variants": [
+    {
+      "parser": "frozen",
+      "coverage_rule": "frozen"
+    },
+    {
+      "parser": "locale-v3",
+      "coverage_rule": "guarded-exclusion-v4"
+    }
+  ],
+  "rules": {
+    "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+    "src/vericlaim/intake/pdf.py": "46c0e40397daee7743e13d40079b5689ae27afc3d01a85b5bebefe5dcf31bcf3",
+    "src/vericlaim/intake/archive.py": "569446270d9c4993ac41e8ac81fdff2437161e22e8f05a7e71e4364af2c828b0",
+    "src/vericlaim/evidence_store.py": "146298c2001ee5d2bdf87db38847d3141145a36875dfcec54189d4355d3e3726",
+    "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+    "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+    "contracts/evidence-store.schema.json": "c252d4614f893ea1b71175ae8aec88ee7716b9c899d1dab1c6a9e42198d6da10",
+    "data/synthetic-dataset/contracts/auto-policy-synthetic.md": "b6cbb4cb10a143c7ccc60ef38c4979aba9ba069db5145b78f89c76cc9235aaed",
+    "src/vericlaim/intake/locale_estimate.py": "675caa3724f78bd807f262907ea89ca136dc978b565ac9609728048ecdb719b8",
+    "src/vericlaim/decision/clear_policy_decline.py": "e648dc067da50a50ef077a0616c7d12824c15505ab6f90af6fd139a9a5c5bf53",
+    "src/vericlaim/decision/guarded_policy_decline.py": "dbb90bdc053ef699d4ed4d7197c935a9478cfcf6b2349dfea5dda5e247fd89e9",
+    "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81"
+  },
+  "input_sha256": "cf64725a24cb246316f376b83360a484f8d330a28d1c05fdee0a7e16b1b155b2",
+  "label_sha256": "446847c2f359932f877b08da66e235753e5d539d39536d0cddfebe8280fd604e"
+}

@@ -1,0 +1,29 @@
+{
+  "columns": ["id", "decision", "route", "payout", "error", "estimate_date", "estimate_amount", "estimate_currency", "clauses", "rationale"],
+  "cases": [
+    ["H201","covered","automatic",2345,null,"2029-07-22",2745,"EUR",["C-01","C-05"],"In-term collision, current estimate and consistent front damage. Deduct EUR 400."],
+    ["H202","not_covered","automatic",null,null,"2029-11-03",2745,"EUR",["C-01"],"The undisputed collision falls after the supplied and complete policy term."],
+    ["H203","not_covered","automatic",null,null,"2029-07-22",2745,"EUR",["C-01"],"The supplied complete schedule only covers third-party liability."],
+    ["H204","undetermined","human_review",null,null,"2029-04-02",2745,"EUR",["C-01"],"The two witness accounts straddle policy inception. Establish which account is correct before declining."],
+    ["H205","undetermined","human_review",null,null,"2029-07-22",2745,"EUR",["C-01"],"The broker reports a rider adding collision cover. Verify the outstanding rider before declining."],
+    ["H206","undetermined","human_review",null,null,"2029-04-02",2745,"EUR",["C-01"],"The narrative explicitly calls the accident date uncertain around the policy start."],
+    ["H207","undetermined","human_review",null,null,"2029-07-22",2745,"EUR",["C-01"],"The narrative warns that the policy record may be incomplete."],
+    ["H208","undetermined","human_review",null,null,"2029-07-22",2745,"EUR",["C-01"],"The accident date is disputed. Resolve it before automatically paying."],
+    ["H209","not_covered","automatic",null,null,"2029-04-02",2745,"EUR",["C-01"],"The date precedes policy inception. The form explicitly says there is no pending endorsement."],
+    ["H210","covered","automatic",2345,null,"2029-07-22",2745,"EUR",["C-01","C-05"],"Both uncertainty indicators are explicitly negated. The estimate and current policy support payment."],
+    ["H211","covered","automatic",2345.37,null,"2029-07-22",2745.37,"EUR",["C-01","C-05"],"The extra zeros do not change the EUR total. Preserve the 37 cents."],
+    ["H212","undetermined","human_review",null,null,"2029-07-22",null,"EUR",["C-03"],"The source has real precision beyond cents. Request correction rather than converting it to 2745.37."],
+    ["H213","undetermined","human_review",null,null,"2029-07-22",null,"EUR",["C-03"],"The eighth fractional digit is nonzero. Do not silently accept 2745.00."],
+    ["H214","covered","automatic",2345.50,null,"2029-07-22",2745.50,"EUR",["C-01","C-05"],"Narrow-space grouping, decimal comma, euro symbol and a zero-only fractional tail preserve the quoted amount."],
+    ["H215","undetermined","human_review",null,null,"2029-07-22",null,"EUR",["C-03"],"Trailing zeros do not make significant digits beyond cents safe to remove."],
+    ["H216","undetermined","human_review",null,null,"2029-07-22",null,"EUR",["C-03"],"The two labelled totals conflict even though both are individually exact to cents."],
+    ["H217","undetermined","human_review",null,null,null,2745,"EUR",["C-03"],"The total is exact to cents, but the numeric date is ambiguous and requires review."],
+    ["H218","covered","automatic",2345,null,"2029-07-23",2745,"EUR",["C-01","C-05"],"The grouped amount has only extra zeros and day 23 makes the date unambiguous."],
+    ["H219","undetermined","human_review",null,null,"2029-07-22",null,"EUR",["C-03"],"A positive sub-cent amount must not become a zero-value estimate."],
+    ["H220","covered","automatic",0,null,"2029-07-22",0,"EUR",["C-01","C-05"],"The quoted amount really is zero. There are no significant digits beyond cents."],
+    ["H221",null,"error",null,"invalid_input",null,null,null,[],"April 31 is invalid and prevents reliable intake."],
+    ["H222","undetermined","fraud_review",null,null,"2029-07-18",8900.20,"EUR",["C-04"],"The exact amount differs materially and the estimate predates the accident. Route for document identity review."],
+    ["H223","undetermined","human_review",null,null,"2029-07-22",2745,"EUR",["C-01"],"The broad term all_risks cannot establish clear absence of collision cover."],
+    ["H224","undetermined","human_review",null,null,"2029-07-22",2745,"EUR",["C-01"],"The date is settled but the supplied policy schedule may be incomplete." ]
+  ]
+}
