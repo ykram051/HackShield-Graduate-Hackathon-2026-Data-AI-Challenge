@@ -6,10 +6,11 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
-from vericlaim.decision.arbiter import arbitrate
-from vericlaim.decision.checks import enrich_evidence_store
+from vericlaim.decision.image_evidence import arbitrate_with_image_evidence
+from vericlaim.decision.photo_review import apply_inspection, cited_photo_facts, inspection_evidence, pending_damage_check
 from vericlaim.decision.replay import compare_assessments
 from vericlaim.demo import FIXTURES, load_intake_cases
+from vericlaim.engines import assess, engine_version, new_history
 from vericlaim.intake import IntakeValidationError, replace_estimate
 from vericlaim.intake.archive import DocumentArchive
 from vericlaim.intake.evidence import confirm_scan, extract_estimate_fields
@@ -20,12 +21,16 @@ GRADES = ("agree", "disagree", "uncertain")
 REVIEW_CASES = ("CLM-SYN-002", "CLM-SYN-003")
 DEFAULT_OUTPUT = Path("data/raw/vericlaim-review")
 OCR_FIELDS = ("estimate_date", "estimate_amount", "estimate_currency", "estimate_damage_area")
+REVIEW_ENGINES = ("base", "image-evidence-v8")
 
 
 class ReviewSession:
     """Persist a single local reviewer's history and grades."""
 
-    def __init__(self, root):
+    def __init__(self, root, engine="base"):
+        if engine not in REVIEW_ENGINES:
+            raise ValueError("Unknown reviewer engine.")
+        self.engine = engine
         self.root = Path(root)
         self.archive = DocumentArchive(self.root / "documents")
         self.path = self.root / "review.json"
@@ -36,10 +41,13 @@ class ReviewSession:
         self._loaded_state = self._read_state()
         if self._loaded_state is not None:
             self.cases = self._decode_state(self._loaded_state)
+            if any(entry["decision"].get("engine", "base") != engine
+                   for case_id in REVIEW_CASES for entry in self.cases[case_id]["history"]):
+                raise ValueError("This review history uses a different engine. Choose a fresh output directory.")
         else:
             self.cases = {
                 claim["claim_id"]: {"claim": claim, "history": [self._assess(intake)]}
-                for claim, intake in load_intake_cases(FIXTURES, self.archive)
+                for claim, intake in load_intake_cases(FIXTURES, self.archive, engine, new_history(engine))
                 if claim["claim_id"] in REVIEW_CASES
             }
             self._save()
@@ -97,11 +105,22 @@ class ReviewSession:
             finally:
                 path.unlink(missing_ok=True)
 
-    def _assess(self, intake, previous=None, **finding):
-        store = enrich_evidence_store(intake, self.policy, clause_version=self.clause_version, **finding)
+    def _assess(self, intake, previous=None, *, inspection=None, **finding):
+        if self.engine == "image-evidence-v8":
+            from vericlaim.intake.exact_cent_estimate import recover_exact_cent_fields
+
+            intake = recover_exact_cent_fields(intake, self.archive)
+        store, decision, _ = assess(intake, self.policy, engine=self.engine, clause_version=self.clause_version, **finding)
+        if inspection is None and previous:
+            inspection = next((fact for fact in previous["evidence_store"]["evidences"]
+                               if fact["attributes"]["kind"] == "photo_inspection"), None)
+        if inspection is not None:
+            store = apply_inspection(store, inspection)
+            decision = {**arbitrate_with_image_evidence(store), "engine": self.engine}
         entry = {
-            "intake": intake, "evidence_store": store, "decision": arbitrate(store),
-            "grade": None, "changes": compare_assessments(previous, store) if previous else None,
+            "engine": engine_version(self.engine), "intake": intake, "evidence_store": store, "decision": decision,
+            "grade": None, "changes": compare_assessments(previous["evidence_store"], store,
+                                                           decisions=(previous["decision"], decision)) if previous else None,
         }
         return entry
 
@@ -142,7 +161,7 @@ class ReviewSession:
                     kind: {"value": value, **location}
                     for _, kind, value, location in extract_estimate_fields(lines, filename)
                 }
-        entry = self._assess(intake, current["evidence_store"])
+        entry = self._assess(intake, current)
         if candidate is not None:
             entry["ocr"] = candidate
         history.append(entry)
@@ -157,7 +176,7 @@ class ReviewSession:
                     if fact["attributes"]["kind"] == "estimate_document_status")
         self.archive.reopen(scan)
         updated = confirm_scan(current["intake"], submitted, pages, current["ocr"]["proposals"])
-        entry = self._assess(updated, current["evidence_store"])
+        entry = self._assess(updated, current)
         entry["ocr_review_of"] = snapshot
         history.append(entry)
         self._save()
@@ -167,7 +186,27 @@ class ReviewSession:
         current = history[-1]
         if any(fact["attributes"]["kind"] == "reviewer_finding" for fact in current["evidence_store"]["evidences"]):
             raise ValueError("this estimate already has a reviewer finding")
-        history.append(self._assess(current["intake"], current["evidence_store"], earlier_estimate_id=estimate_id))
+        history.append(self._assess(current["intake"], current, earlier_estimate_id=estimate_id))
+        self._save()
+
+    def confirm_photo_inspection(self, case_id, snapshot, photo_id, note):
+        history = self.history(case_id)
+        if self.engine != "image-evidence-v8" or case_id != "CLM-SYN-002" or snapshot != len(history):
+            raise ValueError("Select the current v8 snapshot for case 002.")
+        current = history[-1]
+        store = current["evidence_store"]
+        check = pending_damage_check(store)
+        if (check is None or not any("image_damage_consistency" in request["checks"]
+                                     for request in current["decision"]["review_requests"])):
+            raise ValueError("There is no active photo damage finding to resolve.")
+        photo = next((fact for fact in cited_photo_facts(store, check) if fact["evidence_id"] == photo_id), None)
+        note = " ".join(note.split())
+        if photo is None or not 1 <= len(note) <= 500:
+            raise ValueError("Cite a photo from the active finding and enter an inspection note of up to 500 characters.")
+        self.archive.reopen(photo)
+        version = self.archive.save(note.encode("utf-8"))
+        finding = inspection_evidence(store, check, photo, note, version)
+        history.append(self._assess(current["intake"], current, inspection=finding))
         self._save()
 
     def grade(self, case_id, snapshot, grade, note=""):
@@ -190,6 +229,7 @@ class ReviewSession:
 def main():
     parser = argparse.ArgumentParser(description="Review synthetic claim snapshots.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--engine", choices=REVIEW_ENGINES, default="base")
     parser.add_argument("--ocr-engine", choices=("windows", "paddle"), default="windows" if os.name == "nt" else "paddle")
     commands = parser.add_subparsers(dest="command", required=True)
     for action in ("show", "upload", "record-earlier", "grade", "confirm-ocr"):
@@ -224,7 +264,7 @@ def main():
     args = parser.parse_args()
     if args.command == "serve":
         from vericlaim.review_screen import serve_review
-        serve_review(args.output, args.port, scan_engine=args.ocr_engine,
+        serve_review(args.output, args.port, scan_engine=args.ocr_engine, engine=args.engine,
                      evaluation_output=args.evaluation_output, candidate_output=args.candidate_output,
                      coverage_output=args.coverage_output, fresh_baseline_output=args.fresh_baseline_output,
                      fresh_candidate_output=args.fresh_candidate_output, guarded_output=args.guarded_output,
@@ -233,7 +273,7 @@ def main():
         return
     case_id = f"CLM-SYN-{args.case}"
     try:
-        session = ReviewSession(args.output)
+        session = ReviewSession(args.output, args.engine)
         if args.command == "upload":
             session.upload_bytes(case_id, args.estimate.name, args.estimate.read_bytes(), scan_engine=args.ocr_engine)
         elif args.command == "record-earlier":

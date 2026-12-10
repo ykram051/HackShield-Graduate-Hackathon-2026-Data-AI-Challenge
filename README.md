@@ -199,6 +199,19 @@ $review = "data/raw/evaluator-002-$([guid]::NewGuid().ToString('N'))"
 3. Comparer les champs a la page archivee. Confirmer ou saisir la date `2026-11-21`, le montant `4200` et la devise `EUR`. Selectionner la page 1 pour chacun, puis cliquer sur **Confirm fields and reassess**.
 4. Comparer les deux dernieres decisions affichees. Le troisieme instantane accorde automatiquement **3 700 EUR**. Dans **Decision citations**, ouvrir le devis cite pour le montant et verifier la page 1. Le fichier `review.json` du dossier de sortie conserve les trois instantanes.
 
+### Reexamen de 002 avec le moteur photo v8
+
+Pour rejouer le meme dossier avec le controle photo, utiliser un dossier de revue neuf :
+
+```powershell
+$review = "data/raw/evaluator-002-v8-$([guid]::NewGuid().ToString('N'))"
+.\.venv\Scripts\python.exe -m vericlaim.review --output $review --engine image-evidence-v8 --ocr-engine windows serve
+```
+
+1. Ouvrir [002](http://127.0.0.1:8765/?case=CLM-SYN-002), televerser le [devis scanne](data/synthetic-dataset/uploads/repair-estimate-002-degraded.pdf) et confirmer les champs ci-dessus. Le devis est accepte, mais la photo conserve la revue humaine sans paiement.
+2. Dans **Review the photo finding**, ouvrir l'image archivee. Pour simuler une inspection confirmant les dommages avant, laisser cette image selectionnee et saisir une note qui indique le constat. Cliquer sur **Confirm damage on inspection and reassess**.
+3. Comparer la revue et la decision automatique de **3 700 EUR**. Les citations ouvrent l'image originale et la note d'inspection. Ce parcours utilise une inspection simulee. La photo conserve son constat d'origine.
+
 ## Services optionnels
 
 Une implementation locale est acceptable. Les services suivants sont facultatifs : un fournisseur LLM, Supabase pour la persistance et Langfuse pour la tracabilite. Les equipes doivent documenter leurs choix et les limites de leur prototype.

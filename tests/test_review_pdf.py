@@ -9,12 +9,14 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest.mock import patch
 from urllib.parse import urlencode
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from pypdf import PdfReader, PdfWriter
 
 from vericlaim.decision.arbiter import arbitrate
 from vericlaim.decision.checks import enrich_evidence_store
+from vericlaim.decision.image_evidence import arbitrate_with_image_evidence
 from vericlaim.demo import FIXTURES
 from vericlaim.evaluation import run_contrasts, score_ocr_pages, write_synthetic_pdf
 from vericlaim.intake import build_evidence_store
@@ -167,3 +169,75 @@ class ReviewPdfTests(unittest.TestCase):
         self.assertEqual(cent["expected"], ["covered", "automatic", 1550.01])
         sample = [{"page": 1, "passages": ["Date du devis: 2026-11-21", "Montant total TTC: 420O EUR"]}]
         self.assertEqual(score_ocr_pages(sample, self.path, TRUTH)["exact_matches"], 1)
+
+    def test_v8_review_replays_estimate_and_cited_photo_inspection_independently(self):
+        engine = "image-evidence-v8"
+        root = self.root / "v8"
+        session = ReviewSession(root, engine)
+        initial = session.history(CASE_002)[0]
+        self.assertIn("Provide a readable repair estimate", str(initial["decision"]["review_requests"]))
+        self.assertIn("image_damage_consistency", str(initial["decision"]["review_requests"]))
+        write_synthetic_pdf(self.path, TRUTH, scan=True)
+        session.upload_bytes(CASE_002, self.path.name, self.path.read_bytes(), scan_engine="windows",
+                             ocr_lines=lambda _: [])
+        with self.assertRaisesRegex(ValueError, "different engine"):
+            ReviewSession(root)
+
+        ready = Future()
+        thread = Thread(target=serve_review, args=(root, 0),
+                        kwargs={"ready": ready.set_result, "engine": engine}, daemon=True)
+        thread.start()
+        server = ready.result(timeout=5)
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_port}"
+        with urlopen(base, timeout=5) as response:
+            token = re.search(r'name="token" value="([^"]+)"', response.read().decode())[1]
+
+        def post(action, snapshot, **fields):
+            data = urlencode({"token": token, "case": CASE_002, "action": action,
+                              "snapshot": snapshot, **fields}).encode()
+            with urlopen(Request(base + "/action", data=data), timeout=5) as response:
+                return response.read().decode()
+
+        page = post("confirm", 2, **TRUTH, **{f"{kind}_page": 1 for kind in (*TRUTH, "estimate_damage_area")})
+        self.assertIn("Review the photo finding", page)
+        confirmed = ReviewSession(root, engine).history(CASE_002)[-1]
+        self.assertEqual(confirmed["decision"]["route"], "human_review")
+        self.assertIsNone(confirmed["decision"]["eligible_amount_eur"])
+        self.assertEqual([item["checks"] for item in confirmed["decision"]["review_requests"]],
+                         [["image_damage_consistency"]])
+        self.assertIn("review_requests", confirmed["changes"]["outcome"])
+        photo = re.search(r'<select name="photo" required><option value="([^"]+)"', page)[1]
+        source = unescape(re.search(r'<img alt="Photo cited by the damage finding" src="([^"]+)"', page)[1])
+        with urlopen(base + source, timeout=5) as response:
+            self.assertEqual(response.headers.get_content_type(), "image/svg+xml")
+            original_image = response.read()
+
+        note = "Synthetic inspection confirmed damage on the front bumper."
+        for snapshot, citation in ((2, photo), (3, "missing")):
+            with self.assertRaises(HTTPError) as rejected:
+                post("confirm-photo", snapshot, photo=citation, note=note)
+            self.assertEqual(rejected.exception.code, 400)
+        self.assertEqual(len(ReviewSession(root, engine).history(CASE_002)), 3)
+
+        page = post("confirm-photo", 3, photo=photo, note=note)
+        self.assertIn("€3,700.00", page)
+        self.assertIn("Previous decision", page)
+        reopened = ReviewSession(root, engine)
+        final = reopened.history(CASE_002)[-1]
+        self.assertEqual(final["decision"]["engine"], engine)
+        self.assertEqual(final["decision"]["route"], "automatic")
+        self.assertEqual(final["decision"]["eligible_amount_eur"], 3700)
+        self.assertEqual(final["decision"]["review_requests"], [])
+        self.assertEqual(final["changes"]["outcome"]["route"], {"before": "human_review", "after": "automatic"})
+        facts = {fact["attributes"]["kind"]: fact for fact in final["evidence_store"]["evidences"]}
+        finding = facts["photo_inspection"]
+        self.assertIn(finding["evidence_id"], final["decision"]["citations"])
+        self.assertIn(photo, final["decision"]["citations"])
+        self.assertEqual(finding["attributes"]["photo_evidence_id"], photo)
+        self.assertEqual(reopened.reopen(CASE_002, 4, finding["evidence_id"])[1], note.encode())
+        self.assertEqual(reopened.reopen(CASE_002, 4, photo)[1], original_image)
+        self.assertEqual(reopened.history(CASE_002)[2], confirmed)
+        with patch.object(DocumentArchive, "reopen", side_effect=OSError("archive offline")):
+            self.assertEqual(arbitrate_with_image_evidence(final["evidence_store"])["eligible_amount_eur"], 3700)

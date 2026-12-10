@@ -2,9 +2,11 @@ from email import policy
 from email.parser import BytesParser
 from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import PurePosixPath
 from secrets import token_urlsafe
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from vericlaim.decision.photo_review import DAMAGE_CHECK, cited_photo_facts, pending_damage_check
 from vericlaim.evaluation_dashboard import (
     DEFAULT_CANDIDATE,
     DEFAULT_COVERAGE,
@@ -39,6 +41,7 @@ section,article{padding:20px;background:white;border:1px solid #d8e2e9;border-ra
 label{display:block;margin:10px 0 4px}button,select,input{font:inherit}button{background:#0b695e;border:0;color:white;padding:8px 13px;border-radius:6px;cursor:pointer}
 form button{margin-top:8px}li{margin-bottom:5px}details{margin-top:12px}summary{cursor:pointer;font-weight:650}
 iframe{width:100%;min-height:480px;border:1px solid #d8e2e9;border-radius:8px}
+.photo-review img{display:block;width:100%;max-width:480px;border-radius:8px}
 """
 
 
@@ -80,13 +83,13 @@ def _card(case_id, number, entry, title, token):
     checks = []
     for fact in by_id.values():
         attrs = fact["attributes"]
-        if attrs["kind"] == "decision_check":
-            provisional = ' <span class="flag">Provisional</span>' if attrs["provisional"] else ""
+        if attrs["kind"] in ("decision_check", "image_check"):
+            provisional = ' <span class="flag">Provisional</span>' if attrs.get("provisional") else ""
             classification = attrs.get("classification")
             category = (f' <span class="detail">· {escape(classification.replace("_", " "))}</span>'
                         if classification else "")
             detail = ""
-            if attrs["code"] == "damage_location":
+            if attrs["code"] == "damage_location" or attrs["kind"] == "image_check":
                 detail = "".join(
                     f'<div class="detail">{escape(item["claim"])}{_source_link(case_id, number, item)}</div>'
                     for ref in attrs["citations"] if (item := by_id[ref])["attributes"]["kind"] != "policy_clause"
@@ -99,7 +102,8 @@ def _card(case_id, number, entry, title, token):
     selected = "" if grade["value"] else "<option disabled selected value=''>Choose a grade</option>"
     payout = f" · €{money:,.2f}" if money is not None else ""
     groups = "".join(
-        '<li>' + escape(", ".join(group["signals"]).replace("_", " ")) + ' · same estimate</li>'
+        '<li>' + escape(", ".join(group["signals"]).replace("_", " ")) +
+        (' · photo evidence</li>' if group["source"] == "images" else ' · same estimate</li>')
         for group in decision.get("fraud_groups", [])
     )
     return (
@@ -116,6 +120,35 @@ def _card(case_id, number, entry, title, token):
         f'<label>Grade decision <select name="grade" required>{selected}{options}</select></label>'
         f'<label>Reviewer note <input name="note" maxlength="500" value="{escape(grade["note"])}"></label>'
         '<button>Save grade</button></form></article>'
+    )
+
+
+def _photo_review(case_id, history, form):
+    if case_id != "CLM-SYN-002":
+        return ""
+    current = history[-1]
+    store = current["evidence_store"]
+    check = pending_damage_check(store)
+    active = any(DAMAGE_CHECK in request["checks"] for request in current["decision"]["review_requests"])
+    photos = cited_photo_facts(store, check) if check and active else []
+    if not photos:
+        return ""
+    previews = "".join(
+        f'<div><img alt="Photo cited by the damage finding" src="{_source_url(case_id, len(history), photo)}">'
+        f'{_source_link(case_id, len(history), photo)}</div>' for photo in photos
+    )
+    choices = "".join(
+        f'<option value="{escape(photo["evidence_id"])}">{escape(photo["source_ref"])}</option>' for photo in photos
+    )
+    return (
+        f'<section class="photo-review"><h2>Review the photo finding</h2><p>{escape(check["claim"])}</p>'
+        '<p>For this synthetic walkthrough, record an inspection result only if it confirms damage in the declared area. '
+        'The original photo remains in the record.</p>'
+        f'<div class="columns"><div>{previews}</div><form action="/action" method="post">{form}'
+        f'{_hidden("action", "confirm-photo")}{_hidden("snapshot", len(history))}'
+        f'<label>Cited photo <select name="photo" required>{choices}</select></label>'
+        '<label>Inspection note <textarea name="note" maxlength="500" required></textarea></label>'
+        '<button>Confirm damage on inspection and reassess</button></form></div></section>'
     )
 
 
@@ -177,6 +210,7 @@ def render_review(session, case_id, token, error=""):
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         f'<title>VeriClaim review</title><style>{_STYLE}</style><main><header><h1>VeriClaim review</h1>'
         f'<nav aria-label="Claims">{navigation}</nav></header><h2>{case_id}</h2>'
+        f'<p class="detail">Engine {escape(session.engine)}</p>'
         + (f'<p class="error" role="alert">{escape(error)}</p>' if error else "")
         + '<section><h2>Accident and supporting estimate</h2><div class="dates">'
         f'<div>Declared accident<strong>{escape(accident["attributes"]["value"])}</strong></div>'
@@ -185,11 +219,11 @@ def render_review(session, case_id, token, error=""):
         f'<form action="/action" method="post" enctype="multipart/form-data">{form}{_hidden("action", "upload")}'
         '<label for="file">Replacement repair estimate (.txt or .pdf)</label>'
         '<input id="file" type="file" accept=".txt,.pdf" name="estimate" required> <button>Upload and reassess</button>'
-        f'</form></section>{ocr_form}<div class="columns">{cards}</div></main></html>'
+        f'</form></section>{ocr_form}{_photo_review(case_id, history, form)}<div class="columns">{cards}</div></main></html>'
     )
 
 
-def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=None, candidate_output=None,
+def serve_review(root, port, *, ready=None, scan_engine=None, engine="base", evaluation_output=None, candidate_output=None,
                  coverage_output=None, fresh_baseline_output=None, fresh_candidate_output=None, guarded_output=None,
                  exact_cents_output=None, unseen_baseline_output=None, unseen_candidate_output=None):
     token = token_urlsafe(32)
@@ -223,6 +257,8 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
+            if mime == "image/svg+xml":
+                self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
             self.end_headers()
             self.wfile.write(body)
 
@@ -267,7 +303,7 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
                 self.send_error(404)
                 return
             try:
-                session = ReviewSession(root)
+                session = ReviewSession(root, engine)
             except (OSError, ValueError):
                 self.send_error(500, "Local review state is unavailable")
                 return
@@ -276,7 +312,9 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
                     self.respond(render_review(session, case_id, token).encode())
                 else:
                     fact, raw, _ = session.reopen(case_id, int(query["snapshot"]), query["id"])
-                    mime = "application/pdf" if fact["source_ref"].rsplit("#", 1)[0].lower().endswith(".pdf") else "text/plain; charset=utf-8"
+                    suffix = PurePosixPath(fact["source_ref"].rsplit("#", 1)[0]).suffix.lower()
+                    mime = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml",
+                            ".jpeg": "image/jpeg"}.get(suffix, "text/plain; charset=utf-8")
                     self.respond(raw, mime=mime)
             except (KeyError, ValueError, OSError):
                 self.send_error(404)
@@ -312,7 +350,7 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
                     self.send_error(403)
                     return
                 case_id = fields["case"]
-                session = ReviewSession(root)
+                session = ReviewSession(root, engine)
                 action = fields["action"]
                 if action == "upload" and upload:
                     session.upload_bytes(case_id, *upload, scan_engine=scan_engine)
@@ -324,6 +362,8 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
                     session.confirm_ocr(case_id, int(fields["snapshot"]),
                                         {kind: fields.get(kind, "") for kind in OCR_FIELDS},
                                         {kind: fields[f"{kind}_page"] for kind in OCR_FIELDS})
+                elif action == "confirm-photo":
+                    session.confirm_photo_inspection(case_id, int(fields["snapshot"]), fields["photo"], fields["note"])
                 else:
                     raise ValueError("select a valid review action and file")
             except (KeyError, ValueError, OSError) as exc:
@@ -331,7 +371,7 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
                     self.send_error(400)
                     return
                 try:
-                    page = render_review(ReviewSession(root), case_id, token, str(exc))
+                    page = render_review(ReviewSession(root, engine), case_id, token, str(exc))
                 except (OSError, ValueError):
                     self.send_error(500, "Local review state is unavailable")
                     return

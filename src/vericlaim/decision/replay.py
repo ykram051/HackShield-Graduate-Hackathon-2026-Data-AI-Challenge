@@ -1,9 +1,9 @@
 from .arbiter import arbitrate
 
 
-def compare_assessments(before: dict, after: dict) -> dict:
+def compare_assessments(before: dict, after: dict, *, decisions=None) -> dict:
     """Compare two enriched EvidenceStores for the same claim."""
-    left, right = arbitrate(before), arbitrate(after)
+    left, right = decisions if decisions is not None else (arbitrate(before), arbitrate(after))
     if left["claim_id"] != right["claim_id"]:
         raise ValueError("replay requires snapshots of the same claim")
 
@@ -20,13 +20,13 @@ def compare_assessments(before: dict, after: dict) -> dict:
     def facts(store):
         return {
             fact["evidence_id"]: fact for fact in store["evidences"]
-            if fact.get("attributes", {}).get("kind") != "decision_check"
+            if fact.get("attributes", {}).get("kind") not in ("decision_check", "image_check")
         }
 
     def checks(store):
         return {
             fact["attributes"]["code"]: fact for fact in store["evidences"]
-            if fact.get("attributes", {}).get("kind") == "decision_check"
+            if fact.get("attributes", {}).get("kind") in ("decision_check", "image_check")
         }
 
     return {
