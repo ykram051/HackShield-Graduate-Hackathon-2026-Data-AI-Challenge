@@ -27,6 +27,7 @@ ROOT = FIXTURES.parents[1]
 SUITE = ROOT / "data" / "synthetic-holdout"
 FRESH_SUITE = ROOT / "data" / "synthetic-holdout-fresh"
 UNSEEN_SUITE = ROOT / "data" / "synthetic-holdout-unseen"
+NARRATIVE_SUITE = ROOT / "data" / "synthetic-holdout-narratives"
 CLAUSES = FIXTURES / "contracts" / "auto-policy-synthetic.md"
 FIELDS = ("estimate_date", "estimate_amount", "estimate_currency")
 OUTCOMES = ("decision", "route", "payout", "error")
@@ -366,7 +367,8 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
         raise ValueError("unknown estimate parser")
     if coverage_rule not in COVERAGE_RULES:
         raise ValueError("unknown coverage rule")
-    suites = {"original": SUITE, "fresh-v3": FRESH_SUITE, "unseen-v5": UNSEEN_SUITE}
+    suites = {"original": SUITE, "fresh-v3": FRESH_SUITE, "unseen-v5": UNSEEN_SUITE,
+              "narratives-v6": NARRATIVE_SUITE}
     if suite not in suites:
         raise ValueError("unknown holdout suite")
     suite_path = suites[suite]
@@ -376,7 +378,7 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
     rules = lock["rules"].copy()
     if suite == "original" and (parser == "locale-v3" or coverage_rule == "guarded-exclusion-v4"):
         raise ValueError("guarded and exact-cent candidates require a holdout that locks both variants")
-    if coverage_rule == COMPETING_COVERAGE_RULE:
+    if coverage_rule == COMPETING_COVERAGE_RULE and suite != "narratives-v6":
         if suite != "unseen-v5":
             raise ValueError("competing coverage requires the unseen holdout retest lock")
         extension = json.loads((suite_path / "competing-coverage-v5.lock.json").read_bytes())
@@ -467,7 +469,7 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--suite", choices=("original", "fresh-v3", "unseen-v5"), default="original",
+    parser.add_argument("--suite", choices=("original", "fresh-v3", "unseen-v5", "narratives-v6"), default="original",
                         help="Select one of the locked synthetic holdout sets.")
     parser.add_argument("--workers", type=int, default=1, help="Maximum number of independent claims in flight.")
     parser.add_argument("--verify-parity", action="store_true", help="Compare with a separate serial run.")
@@ -477,7 +479,10 @@ def main():
     args = parser.parse_args()
     if args.workers < 1 or (args.verify_parity and args.workers == 1):
         parser.error("use a positive worker count, and at least two workers for parity verification")
-    if args.coverage_rule == COMPETING_COVERAGE_RULE:
+    if args.suite == "narratives-v6":
+        default_directory = ("vericlaim-narratives-competing" if args.coverage_rule == COMPETING_COVERAGE_RULE
+                             else "vericlaim-narratives-guarded")
+    elif args.coverage_rule == COMPETING_COVERAGE_RULE:
         default_directory = "vericlaim-unseen-competing-coverage"
     elif args.suite == "unseen-v5":
         default_directory = "vericlaim-unseen-exact-cents" if args.parser == "locale-v3" else "vericlaim-unseen-baseline"

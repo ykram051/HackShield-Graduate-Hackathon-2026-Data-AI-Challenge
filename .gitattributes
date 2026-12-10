@@ -1,2 +1,3 @@
 *.pdf binary
 /src/vericlaim/decision/competing_coverage_facts.py text eol=lf
+/data/synthetic-holdout-narratives/*.json text eol=lf

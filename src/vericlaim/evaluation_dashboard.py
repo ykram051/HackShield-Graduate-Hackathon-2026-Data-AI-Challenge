@@ -20,6 +20,8 @@ DEFAULT_EXACT_CENTS = Path("data/raw/vericlaim-fresh-exact-cents")
 DEFAULT_UNSEEN_BASELINE = Path("data/raw/vericlaim-unseen-baseline")
 DEFAULT_UNSEEN_CANDIDATE = Path("data/raw/vericlaim-unseen-exact-cents")
 DEFAULT_UNSEEN_RETEST = Path("data/raw/vericlaim-unseen-competing-coverage")
+DEFAULT_NARRATIVE_BASELINE = Path("data/raw/vericlaim-narratives-guarded")
+DEFAULT_NARRATIVE_CANDIDATE = Path("data/raw/vericlaim-narratives-competing")
 _FILTERS = {
     "all": "All cases", "outcomes": "Outcome misses", "extraction": "Extraction misses",
     "citations": "Citation gaps", "workers": "Worker faults",
@@ -254,6 +256,7 @@ def render_evaluation(root, css, *, selected="all", case_id=None):
         '<a href="/evaluation?comparison=fresh">Fresh holdout</a>'
         '<a href="/evaluation?comparison=guarded">Review safeguard retest</a>'
         '<a href="/evaluation?comparison=exact-cents">Exact-cent retest</a>'
+        '<a href="/evaluation?comparison=narratives">Narrative holdout</a>'
         '<a href="/evaluation?comparison=unseen">Unseen holdout</a></nav></header>'
         '<section class="intro"><h1>Holdout evaluation</h1><p>Compare serial and parallel execution and inspect the sources behind each result.</p></section>'
     )
@@ -302,11 +305,13 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
     guarded = comparison == "guarded"
     exact = comparison == "exact-cents"
     unseen = comparison == "unseen"
-    retest = comparison == "unseen-retest"
+    narrative = comparison == "narratives"
+    retest = comparison == "unseen-retest" or narrative
     title = {"fresh": "Fresh holdout", "guarded": "Review safeguard retest", "coverage": "Coverage comparison",
              "parser": "Parser comparison", "exact-cents": "Exact-cent retest", "unseen": "Unseen holdout",
-             "unseen-retest": "Unseen coverage retest"}[comparison]
+             "unseen-retest": "Unseen coverage retest", "narratives": "Narrative holdout"}[comparison]
     intro = (
+        "Compare frozen versions on new descriptions of disputed dates, missing riders and resolved cases." if narrative else
         "Compare the frozen exact-cent candidate with the new coverage safeguards on the same 24 cases." if retest else
         "Compare the original baseline with the frozen exact-cent candidate on a new labelled suite." if unseen else
         "Compare the guarded version with an exact-cent parser that accepts extra zero digits." if exact else
@@ -323,7 +328,8 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
         '<a href="/evaluation?comparison=guarded">Safeguard retest</a>'
         '<a href="/evaluation?comparison=exact-cents">Exact-cent retest</a>'
         '<a href="/evaluation?comparison=unseen">Unseen holdout</a>'
-        f'<a href="/evaluation?comparison=unseen-retest">Unseen coverage retest</a></nav></header><section class="intro"><h1>{_text(title)}</h1>'
+        '<a href="/evaluation?comparison=unseen-retest">Unseen coverage retest</a>'
+        f'<a href="/evaluation?comparison=narratives">Narrative holdout</a></nav></header><section class="intro"><h1>{_text(title)}</h1>'
         f'<p>{_text(intro)}</p></section>'
     )
     try:
@@ -341,7 +347,8 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
                 or ((coverage or guarded or retest) and baseline["parser"] != candidate["parser"])
                 or (exact and baseline["coverage_rule"] != candidate["coverage_rule"])
                 or ((fresh or guarded or exact) and baseline["lock"].get("suite_id") != "fresh-v3")
-                or ((unseen or retest) and baseline["lock"].get("suite_id") != "unseen-v5")):
+                or ((unseen or retest) and baseline["lock"].get("suite_id") !=
+                    ("narratives-v6" if narrative else "unseen-v5"))):
             raise ReportUnavailable("Generate the two candidate reports with the same holdout lock and matching parser versions.")
     except ReportUnavailable as exc:
         return head + f'<section><h2>Comparison unavailable</h2><p>{_text(exc)}</p></section></main></html>'
@@ -353,6 +360,18 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
         raise ValueError("unknown holdout case")
     regressions = {key for key, row in left.items() if not row["outcome_mismatches"] and right[key]["outcome_mismatches"]}
     improvements = {key for key, row in left.items() if row["outcome_mismatches"] and not right[key]["outcome_mismatches"]}
+    review_routes = {"human_review", "fraud_review"}
+    review_errors = {}
+    if narrative:
+        for name, cases in (("before", left), ("after", right)):
+            review_errors[name] = {
+                "missed-reviews": {key for key, row in cases.items()
+                                   if row["expected"]["route"] == "human_review"
+                                   and row["observed"]["route"] != "human_review"},
+                "unnecessary-escalations": {key for key, row in cases.items()
+                                             if row["expected"]["route"] == "automatic"
+                                             and row["observed"]["route"] in review_routes},
+            }
 
     def extraction(report):
         metric = report["metrics"]["extraction_readable_labelled_fields"]
@@ -362,7 +381,9 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
     for key, old in left.items():
         new = right[key]
         changed = old["observed"] != new["observed"] or old["extracted"] != new["extracted"]
-        if show == "precision":
+        if narrative and show in review_errors["after"]:
+            include = key in review_errors["after"][show]
+        elif show == "precision":
             include = "nonzero-subcent" in new.get("tags", [])
         elif show == "regressions":
             include = key in regressions
@@ -375,17 +396,26 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
         ) + "#case")
         status = ("Regression" if key in regressions else "Outcome fixed" if key in improvements
                   else "Changed" if changed else "Unchanged")
+        expectation = f'<td>{_value(new["expected"]["route"])}</td>' if narrative else ""
         rows.append(
             f'<tr{" class=flag-row" if key in regressions else ""}><th scope="row"><a href="{link}">{_text(key)}</a></th>'
             f'<td>{_value(old["observed"]["decision"])} · {_value(old["observed"]["route"])}</td>'
             f'<td>{_value(new["observed"]["decision"])} · {_value(new["observed"]["route"])}</td>'
+            f'{expectation}'
             f'<td>{_value(new["observed"]["payout"])}</td>'
             f'<td>{status}</td></tr>'
         )
     counts = (f'<p><strong>{len(improvements)} improvements · {len(regressions)} regressions</strong></p>'
               if fresh or guarded or exact or unseen or retest else "")
     safety = ""
-    if unseen or retest:
+    if narrative:
+        filters = (("missed-reviews", "Missed reviews"), ("unnecessary-escalations", "Unnecessary escalations"))
+        safety = '<section><h2>Review routing</h2>' + _table(("Measure", "Previous", "Frozen candidate"), [
+            f'<tr><th scope="row"><a href="/evaluation?comparison=narratives&amp;show={key}">{label}</a></th>'
+            f'<td>{len(review_errors["before"][key])}</td><td>{len(review_errors["after"][key])}</td></tr>'
+            for key, label in filters
+        ]) + "</section>"
+    elif unseen or retest:
         old_safety, new_safety = (report["metrics"]["safety_checks"] for report in (baseline, candidate))
         metrics = [
             ("Premature declines", "premature_declines"),
@@ -406,7 +436,7 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
         f'<p>Joint agreement <strong>{baseline["metrics"]["joint_agreement"]}/{len(left)} → '
         f'{candidate["metrics"]["joint_agreement"]}/{len(left)}</strong></p>'
         f'<p>Readable extraction <strong>{extraction(baseline)} → {extraction(candidate)}</strong></p>'
-        f'{counts}<p class="detail">{"New cases locked before execution" if fresh or unseen else "Retest of known cases"} · '
+        f'{counts}<p class="detail">{"New cases locked before execution" if fresh or unseen or narrative else "Retest of known cases"} · '
         f'Candidate serial/parallel parity '
         f'{"verified" if candidate["parity"]["matches"] else "failed"}</p></section>'
     )
@@ -414,12 +444,12 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
     if case_id:
         old, new = left[case_id], right[case_id]
         regression_evidence = ""
-        if (((fresh or unseen or retest) and case_id in regressions)
+        if (narrative or ((fresh or unseen or retest) and case_id in regressions)
                 or ((guarded or retest) and case_id in improvements)) and new["evidence_store"]:
             description = next((fact for fact in new["evidence_store"]["evidences"]
                                 if fact["attributes"].get("kind") == "incident_description"), None)
             if description:
-                variant = ("unseen-retest" if retest else "unseen-exact-cents" if unseen
+                variant = ("narratives-competing" if narrative else "unseen-retest" if retest else "unseen-exact-cents" if unseen
                            else "fresh-guarded" if guarded else "fresh-improved")
                 link = _source_url("parallel", case_id, description, variant)
                 regression_evidence = (
@@ -452,24 +482,25 @@ def render_candidate_comparison(root, candidate_root, css, *, comparison, case_i
             + '<div class="columns">'
             + _run_detail("parallel", old, title="Frozen exact-cent candidate" if retest else "Guarded candidate" if exact else "Frozen improved version" if guarded else
                           "Parser-only candidate" if coverage else "Frozen baseline" if fresh or unseen else "Frozen parser",
-                          variant="unseen-exact-cents" if retest else "unseen-baseline" if unseen else "fresh-guarded" if exact else "fresh-improved" if guarded else
+                          variant="narratives-guarded" if narrative else "unseen-exact-cents" if retest else "unseen-baseline" if unseen else "fresh-guarded" if exact else "fresh-improved" if guarded else
                           "fresh-baseline" if fresh else "candidate" if coverage else None)
             + _run_detail("parallel", new, title="Competing coverage safeguards" if retest else "Frozen exact-cent candidate" if unseen else
                           "Exact-cent candidate" if exact else "Guarded candidate" if guarded else "Frozen improved version" if fresh else
                           "Clear-decline candidate" if coverage else "Candidate parser",
-                          variant="unseen-retest" if retest else "unseen-exact-cents" if unseen else "fresh-exact-cents" if exact else "fresh-guarded" if guarded else
+                          variant="narratives-competing" if narrative else "unseen-retest" if retest else "unseen-exact-cents" if unseen else "fresh-exact-cents" if exact else "fresh-guarded" if guarded else
                           "fresh-improved" if fresh else "coverage" if coverage else "candidate")
             + "</div></section>"
         )
     regressions_link = (f'<a href="/evaluation?comparison={comparison}&amp;show=regressions">Regressions ({len(regressions)})</a> '
                         if fresh or guarded or exact or unseen or retest else "")
     precision_link = (f'<a href="/evaluation?comparison={comparison}&amp;show=precision">Sub-cent cases</a> '
-                      if unseen or retest else "")
+                      if unseen or (retest and not narrative) else "")
+    columns = ("Case", "Before", "After") + (("Expected route",) if narrative else ()) + ("Candidate payout (EUR)", "Result")
     return (
         head + summary + safety + '<section><h2>Case outcomes</h2><nav class="filters" aria-label="Comparison filters">'
         f'<a href="/evaluation?comparison={comparison}">Changed cases</a> '
         f'{regressions_link}{precision_link}<a href="/evaluation?comparison={comparison}&amp;show=all">All cases</a></nav>'
-        + (_table(("Case", "Before", "After", "Candidate payout (EUR)", "Result"), rows)
+        + (_table(columns, rows)
            if rows else "<p>No cases match this filter.</p>")
         + f'</section>{detail}</main></html>'
     )

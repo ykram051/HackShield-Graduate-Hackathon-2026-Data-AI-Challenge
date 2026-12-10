@@ -249,3 +249,26 @@ class HoldoutTests(unittest.TestCase):
             empty = render_candidate_comparison(candidate_root, retest_root, "", comparison="unseen-retest",
                                                 show="regressions")
             self.assertIn("No cases match this filter.", empty)
+
+    def test_fresh_narrative_comparison_separates_review_errors(self):
+        with TemporaryDirectory() as directory:
+            before, after = Path(directory) / "before", Path(directory) / "after"
+            options = {"suite": "narratives-v6", "workers": 4, "verify_parity": True, "parser": "locale-v3"}
+            old = holdout.run_holdout(before, coverage_rule="guarded-exclusion-v4", **options)
+            new = holdout.run_holdout(after, coverage_rule="competing-coverage-v5", **options)
+            self.assertEqual(old["lock"], new["lock"])
+            self.assertTrue(old["parity"]["matches"] and new["parity"]["matches"])
+            self.assertEqual((old["metrics"]["joint_agreement"], new["metrics"]["joint_agreement"]), (13, 13))
+            self.assertEqual([row["evidence_store"] for row in old["cases"]],
+                             [row["evidence_store"] for row in new["cases"]])
+            missed = render_candidate_comparison(before, after, "", comparison="narratives", show="missed-reviews",
+                                                 case_id="H301")
+            self.assertIn("2 improvements · 2 regressions", missed)
+            self.assertIn(">H301</a>", missed)
+            self.assertNotIn(">H317</a>", missed)
+            self.assertIn("variant=narratives-competing", missed)
+            escalations = render_candidate_comparison(before, after, "", comparison="narratives",
+                                                      show="unnecessary-escalations")
+            self.assertIn(">H317</a>", escalations)
+            self.assertIn(">H322</a>", escalations)
+            self.assertNotIn(">H301</a>", escalations)
