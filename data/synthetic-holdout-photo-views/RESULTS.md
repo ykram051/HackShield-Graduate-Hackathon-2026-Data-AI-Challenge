@@ -28,3 +28,18 @@ From the repository root after README setup:
 ```
 
 The report and archives are under `data/raw/vericlaim-photo-holdout/`. The dashboard lists remaining v9 [missed reviews](http://127.0.0.1:8765/evaluation?comparison=photos-fresh&show=missed-reviews), [unnecessary escalations](http://127.0.0.1:8765/evaluation?comparison=photos-fresh&show=unnecessary-escalations), and [regressions](http://127.0.0.1:8765/evaluation?comparison=photos-fresh&show=regressions). Each case shows both decisions, the reference rationale, and archived photos. The earlier F01–F24 retest is still available in **Photo retest**.
+
+## Registered-photo retest
+
+V10 searches a bounded range of independent crop margins, then compares normalized RGB detail at the aligned position. It retains exact-byte matches. When the known views omit the declared impact area and an additional photo has no reliable view, it requests a relevant photo or an inspection.
+
+| Check | Frozen v8 | Frozen v9 | V10 retest |
+| --- | ---: | ---: | ---: |
+| Decision, route and payout agreement | 13/24 | 18/24 | 24/24 |
+| Missed reviews | 10/14 | 5/14 | 0/14 |
+| Unnecessary escalations | 1/10 | 1/10 | 0/10 |
+| Unresolved evidence IDs | 0 | 0 | 0 |
+
+P07, P08, P10 and P12 now route to fraud review for possible reuse. P20 asks for a verified rear view. P21 returns to automatic coverage after detail comparison rejects the lookalike match. The other 18 outcomes are identical. This is an in-sample retest. Large or perspective-changing crops, external adjudication and performance on real photos remain unmeasured.
+
+Run `python -m vericlaim.registered_photo_retest` for all three versions. The new report and archive go to `data/raw/vericlaim-registered-photo-retest/`. Open [Photo registration retest](http://127.0.0.1:8765/evaluation?comparison=photos-registered) with the local reviewer running. The live reviewer continues to offer base and v8.

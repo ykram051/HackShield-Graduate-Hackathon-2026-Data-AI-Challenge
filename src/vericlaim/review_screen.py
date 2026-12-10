@@ -287,7 +287,9 @@ def serve_review(root, port, *, ready=None, scan_engine=None, engine="base", eva
                 return
             if url.path == "/evaluation/photo-source":
                 try:
-                    result_root = PHOTO_COMPARISONS[query.get("comparison", "photos")]
+                    result_root, baseline, candidate = PHOTO_COMPARISONS[query.get("comparison", "photos")]
+                    if query["engine"] not in (baseline, candidate):
+                        raise ValueError("engine is outside the selected comparison")
                     raw, mime = reopen_photo_source(query["engine"], query["case"], query["id"], result_root)
                 except (KeyError, OSError, ValueError, StopIteration):
                     self.send_error(404, "Photo evidence unavailable")

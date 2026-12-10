@@ -1,0 +1,9 @@
+{
+  "parent_lock_sha256": "25f1b8df7b5312d21c20227611f59547f4ac3e57dea2cfeec5b3b580c16c9e71",
+  "candidate": "image-evidence-v10",
+  "rules": {
+    "src/vericlaim/intake/registered_photo.py": "bc20f985db09a8a4de2e500b4d1fd5058fc8a84a25d3dd4b3237eeab2fd2bdff",
+    "src/vericlaim/decision/unverified_view.py": "9932ce709beeeae980a6669beb51e8b6ea153012707c79565a3246668c10326e",
+    "src/vericlaim/registered_photo_retest.py": "706ed4e6299ad0f61e9fb54351c5b7722c1df5a009f2bc74be373b7cd7f98dfb"
+  }
+}

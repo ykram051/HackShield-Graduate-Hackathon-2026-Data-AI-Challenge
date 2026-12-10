@@ -8,14 +8,16 @@ from vericlaim.evaluation_dashboard import _STYLE, _table, _text, _value
 from vericlaim.image_retest import BASELINE, CANDIDATE, DEFAULT_OUTPUT
 from vericlaim.intake.archive import DocumentArchive
 from vericlaim.photo_holdout import DEFAULT_OUTPUT as FRESH_OUTPUT
+from vericlaim.registered_photo_retest import DEFAULT_OUTPUT as REGISTERED_OUTPUT, REGISTERED
 
 
-PHOTO_COMPARISONS = {"photos": DEFAULT_OUTPUT, "photos-fresh": FRESH_OUTPUT}
+PHOTO_COMPARISONS = {"photos": (DEFAULT_OUTPUT, BASELINE, CANDIDATE),
+                     "photos-fresh": (FRESH_OUTPUT, BASELINE, CANDIDATE),
+                     "photos-registered": (REGISTERED_OUTPUT, CANDIDATE, REGISTERED)}
 
 
 def _reports(root):
-    document = json.loads((root / "photo-retest.json").read_bytes())
-    return tuple(document["engines"][engine] for engine in (BASELINE, CANDIDATE))
+    return json.loads((root / "photo-retest.json").read_bytes())["engines"]
 
 
 def _source_url(comparison, engine, case, fact):
@@ -29,9 +31,9 @@ def _facts(row):
 
 
 def reopen_photo_source(engine, case_id, evidence_id, root=DEFAULT_OUTPUT):
-    if engine not in (BASELINE, CANDIDATE):
+    if engine not in (BASELINE, CANDIDATE, REGISTERED):
         raise ValueError("unknown photo engine")
-    run = _reports(root)[engine == CANDIDATE]
+    run = _reports(root)[engine]
     case = next(row for row in run["rows"] if row["id"] == case_id)
     fact = next(fact for fact in _facts(case) if fact["evidence_id"] == evidence_id)
     raw, _ = DocumentArchive(root / engine / "documents").reopen(fact)
@@ -81,6 +83,9 @@ def _detail(comparison, engine, row, by_case):
                     if value["match"] == "crop_aligned":
                         current_distance = value["distance"] / 1000
                         links.append(f'<li>Centered-crop match to {_text(prior)} · aligned distance {current_distance:.3f}</li>')
+                    elif value["match"] in ("registered_crop", "verified_detail"):
+                        method = "Registered crop" if value["match"] == "registered_crop" else "Verified image detail"
+                        links.append(f'<li>{method} match to {_text(prior)} · normalized detail distance {value["distance"] / 1000:.3f}</li>')
                     else:
                         match = value["match"].replace("_", " ").capitalize()
                         links.append(f'<li>{_text(match)} match to {_text(prior)}</li>')
@@ -93,14 +98,18 @@ def _detail(comparison, engine, row, by_case):
 
 def render_photo_retest(css, *, show="changed", case_id=None, root=None, comparison="photos"):
     fresh = comparison == "photos-fresh"
-    root = root if root is not None else PHOTO_COMPARISONS[comparison]
+    registered = comparison == "photos-registered"
+    default_root, baseline, candidate = PHOTO_COMPARISONS[comparison]
+    root = root if root is not None else default_root
     filters = {"changed": "Changed cases", "regressions": "Regressions", "all": "All cases"}
     errors = {"missed-reviews": ("Missed reviews", "missed_reviews"),
               "unnecessary-escalations": ("Unnecessary escalations", "unnecessary_escalations")}
     filters.update({key: label for key, (label, _) in errors.items()})
     if show not in filters:
         raise ValueError("unknown photo comparison filter")
-    title = "Fresh photo holdout" if fresh else "Photo retest"
+    title = "Photo registration retest" if registered else "Fresh photo holdout" if fresh else "Photo retest"
+    before_title = "Frozen v9" if registered else "Frozen v8"
+    after_title = "Candidate v10" if registered else "Frozen v9" if fresh else "Candidate v9"
     header = (
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         f'<title>{title}</title><style>{css}{_STYLE}'
@@ -108,12 +117,14 @@ def render_photo_retest(css, *, show="changed", case_id=None, root=None, compari
         '.photo-pair img{width:100%;height:auto}</style><main class="dashboard">'
         f'<header><h1>{title}</h1><nav><a href="/evaluation">Evaluation</a>'
         '<a href="/evaluation?comparison=photos">Photo retest</a>'
-        '<a href="/evaluation?comparison=photos-fresh">Fresh photo holdout</a></nav></header>'
+        '<a href="/evaluation?comparison=photos-fresh">Fresh photo holdout</a>'
+        '<a href="/evaluation?comparison=photos-registered">Photo registration retest</a></nav></header>'
     )
     try:
-        old, new = _reports(root)
+        report = _reports(root)
+        old, new = report[baseline], report[candidate]
     except (OSError, ValueError, KeyError):
-        module = "photo_holdout" if fresh else "image_retest"
+        module = "registered_photo_retest" if registered else "photo_holdout" if fresh else "image_retest"
         return header + f'<p>Generate both photo runs with <code>python -m vericlaim.{module}</code>.</p></main></html>'
     before, after = ({row["id"]: row for row in run["rows"]} for run in (old, new))
     if before.keys() != after.keys() or any(before[key]["expected"] != after[key]["expected"] for key in before):
@@ -147,8 +158,8 @@ def render_photo_retest(css, *, show="changed", case_id=None, root=None, compari
         rationale = after[case_id].get("reference_rationale")
         explanation = f'<p><strong>Locked reference</strong> · {_text(rationale)}</p>' if rationale else ""
         detail = (f'<section id="case"><h2>{_text(case_id)}</h2>{explanation}<div class="columns">'
-                  + _detail(comparison, BASELINE, before[case_id], before)
-                  + _detail(comparison, CANDIDATE, after[case_id], after)
+                  + _detail(comparison, baseline, before[case_id], before)
+                  + _detail(comparison, candidate, after[case_id], after)
                   + '</div></section>')
     summary_rows = []
     for label, key in (("Outcome agreement", "outcome_matches"), ("Missed reviews", "missed_reviews"),
@@ -160,10 +171,11 @@ def render_photo_retest(css, *, show="changed", case_id=None, root=None, compari
     return (
         header + '<section><h2>24 locked cases</h2>'
         + ('<p>New crops, camera views and controls locked before either engine ran.</p>' if fresh
+           else '<p>Retest after reviewing the P01–P24 failures. The fresh comparison preserves the original runs.</p>' if registered
            else '<p>Retest after reviewing F09 and F10.</p>')
         + f'<p><strong>{len(improvements)} improvements · {len(regressions)} regressions</strong></p>'
-        + _table(("Measure", "Frozen v8", "Frozen v9" if fresh else "Candidate v9"), summary_rows) + '</section>'
+        + _table(("Measure", before_title, after_title), summary_rows) + '</section>'
         + f'<section><h2>Case outcomes</h2><nav class="filters">{" ".join(nav)}</nav>'
-        + (_table(("Case", "Expected", "Frozen v8", "Frozen v9" if fresh else "Candidate v9", "Result"), rows)
+        + (_table(("Case", "Expected", before_title, after_title, "Result"), rows)
            if rows else "<p>No cases match this filter.</p>") + '</section>' + detail + '</main></html>'
     )

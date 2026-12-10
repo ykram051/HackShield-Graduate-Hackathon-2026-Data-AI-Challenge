@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from vericlaim import image_holdout, image_holdout_v8, image_retest, photo_holdout
+from vericlaim import image_holdout, image_holdout_v8, image_retest, photo_holdout, registered_photo_retest
 from vericlaim.photo_dashboard import render_photo_retest, reopen_photo_source
 
 
@@ -97,6 +97,32 @@ class ImageHoldoutTests(unittest.TestCase):
             raw, mime = reopen_photo_source(image_retest.CANDIDATE, "P21", image["evidence_id"], root)
             self.assertEqual(mime, "image/jpeg")
             self.assertEqual(raw, (root / "fixtures" / "P21" / "p21-1.jpg").read_bytes())
+
+    def test_registered_retest_corrects_six_routes_with_no_new_misses(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            engines = registered_photo_retest.run(root)["engines"]
+            prior = engines[image_retest.CANDIDATE]
+            revised = engines[registered_photo_retest.REGISTERED]
+            self.assertEqual((prior["summary"]["outcome_matches"], revised["summary"]["outcome_matches"]), (18, 24))
+            self.assertEqual(revised["summary"]["unresolved_citations"], 0)
+            changed = {new["id"] for old, new in zip(prior["rows"], revised["rows"], strict=True)
+                       if old["observed"] != new["observed"]}
+            self.assertEqual(changed, {"P07", "P08", "P10", "P12", "P20", "P21"})
+            cases = {row["id"]: row for row in revised["rows"]}
+            for key in ("P07", "P08", "P10", "P12"):
+                self.assertEqual(cases[key]["observed"]["route"], "fraud_review")
+                self.assertIn("registered_crop", {fact["value"]["match"] for fact in cases[key]["image_facts"]
+                                                  if fact["kind"] == "image_prior_use"})
+            self.assertEqual(cases["P20"]["observed"]["route"], "human_review")
+            self.assertIn("rear impact area", cases["P20"]["decision_record"]["review_requests"][0]["message"])
+            self.assertEqual(cases["P21"]["observed"]["route"], "automatic")
+            options = {"root": root, "comparison": "photos-registered"}
+            detail = render_photo_retest("", case_id="P10", **options)
+            self.assertIn("6 improvements · 0 regressions", detail)
+            self.assertIn("Registered crop match to P01", detail)
+            for view in ("regressions", "unnecessary-escalations", "missed-reviews"):
+                self.assertIn("No cases match this filter.", render_photo_retest("", show=view, **options))
 
 
 if __name__ == "__main__":
