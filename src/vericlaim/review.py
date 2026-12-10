@@ -219,6 +219,8 @@ def main():
     serve.add_argument("--fresh-candidate-output", type=Path, help="Directory containing paired improved reports on the fresh holdout.")
     serve.add_argument("--guarded-output", type=Path, help="Directory containing paired review-safeguard reports.")
     serve.add_argument("--exact-cents-output", type=Path, help="Directory containing paired exact-cent reports.")
+    serve.add_argument("--unseen-baseline-output", type=Path, help="Directory containing baseline reports on the unseen suite.")
+    serve.add_argument("--unseen-candidate-output", type=Path, help="Directory containing candidate reports on the unseen suite.")
     args = parser.parse_args()
     if args.command == "serve":
         from vericlaim.review_screen import serve_review
@@ -226,7 +228,8 @@ def main():
                      evaluation_output=args.evaluation_output, candidate_output=args.candidate_output,
                      coverage_output=args.coverage_output, fresh_baseline_output=args.fresh_baseline_output,
                      fresh_candidate_output=args.fresh_candidate_output, guarded_output=args.guarded_output,
-                     exact_cents_output=args.exact_cents_output)
+                     exact_cents_output=args.exact_cents_output,
+                     unseen_baseline_output=args.unseen_baseline_output, unseen_candidate_output=args.unseen_candidate_output)
         return
     case_id = f"CLM-SYN-{args.case}"
     try:

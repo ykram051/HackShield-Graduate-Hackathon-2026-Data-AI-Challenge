@@ -150,6 +150,8 @@ Pour ajouter les refus automatiques fondes sur une limite de garantie claire, ge
 
 **Exact-cent retest** montre H123 avant et apres le correctif qui accepte les zeros supplementaires sans arrondir les montants. Voir les [resultats et la commande](data/synthetic-holdout-fresh/RESULTS.md#exact-cent-retest).
 
+**Unseen holdout** compare les versions gelees sur 24 autres dossiers. Les filtres **Regressions** et **Amount precision** isolent les refus prematures et les montants avec des chiffres non nuls au-dela des centimes. Voir les [resultats et commandes](data/synthetic-holdout-unseen/RESULTS.md).
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.

@@ -167,3 +167,46 @@ class HoldoutTests(unittest.TestCase):
             self.assertIn("variant=fresh-exact-cents", view)
             with self.assertRaisesRegex(ValueError, "locked variant"):
                 holdout.run_holdout(root / "unlocked", suite="fresh-v3", parser="locale-v2")
+
+    def test_unseen_holdout_reports_decline_regressions_and_subcent_rejections(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline_root, candidate_root = root / "baseline", root / "candidate"
+            baseline = holdout.run_holdout(baseline_root, suite="unseen-v5", workers=4, verify_parity=True)
+            candidate = holdout.run_holdout(candidate_root, suite="unseen-v5", workers=4, verify_parity=True,
+                                            parser="locale-v3", coverage_rule="guarded-exclusion-v4")
+            self.assertEqual(baseline["lock"], candidate["lock"])
+            self.assertEqual(baseline["metrics"]["joint_agreement"], 15)
+            self.assertEqual(candidate["metrics"]["joint_agreement"], 22)
+            self.assertEqual(baseline["metrics"]["safety_checks"]["premature_declines"], [])
+            self.assertEqual(candidate["metrics"]["safety_checks"]["premature_declines"], ["H204", "H205"])
+            for report in (baseline, candidate):
+                self.assertTrue(report["parity"]["matches"])
+                safety = report["metrics"]["safety_checks"]
+                self.assertEqual(safety["nonzero_subcent_cases"], 4)
+                for key in ("nonzero_subcent_amounts_extracted", "nonzero_subcent_automatic_routes",
+                            "nonzero_subcent_payouts"):
+                    self.assertEqual(safety[key], [])
+                for row in report["cases"]:
+                    if "nonzero-subcent" in row["tags"]:
+                        self.assertEqual(row["observed"]["route"], "human_review")
+
+            view = render_candidate_comparison(baseline_root, candidate_root, "", comparison="unseen",
+                                               show="regressions", case_id="H204")
+            self.assertIn("9 improvements · 2 regressions", view)
+            self.assertIn(">H204</a>", view)
+            self.assertIn(">H205</a>", view)
+            self.assertNotIn(">H212</a>", view)
+            self.assertIn("Open the archived form", view)
+            case = next(row for row in candidate["cases"] if row["id"] == "H204")
+            fact = next(item for item in case["evidence_store"]["evidences"]
+                        if item["attributes"]["kind"] == "incident_description")
+            raw, mime = reopen_evaluation_source(candidate_root, "parallel", "H204", fact["evidence_id"])
+            self.assertEqual(mime, "text/plain; charset=utf-8")
+            self.assertIn(fact["attributes"]["value"].encode(), raw)
+
+            precision = render_candidate_comparison(baseline_root, candidate_root, "", comparison="unseen",
+                                                    show="precision", case_id="H212")
+            self.assertIn(">H212</a>", precision)
+            self.assertNotIn(">H204</a>", precision)
+            self.assertIn("2745.3701 EUR", precision)
