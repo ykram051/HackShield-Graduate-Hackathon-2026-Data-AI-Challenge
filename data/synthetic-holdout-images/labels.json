@@ -1,0 +1,401 @@
+{
+  "I01": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1500,
+    "rationale": "Front collision, front photo shows a dent, estimate matches; C-01 and C-05.",
+    "photos": [
+      {
+        "photo": "i01-front.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": "2026-06-10",
+        "reuse_of": null
+      }
+    ]
+  },
+  "I02": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1900,
+    "rationale": "Rear collision, rear photo shows a scratch.",
+    "photos": [
+      {
+        "photo": "i02-rear.png",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I03": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1150,
+    "rationale": "Left impact, left photo shows damage.",
+    "photos": [
+      {
+        "photo": "i03-left.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I04": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 2300,
+    "rationale": "Right impact, right photo shows a broken lamp.",
+    "photos": [
+      {
+        "photo": "i04-right.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I05": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "Declared front impact but the only damaged photo is a rear view; C-01 requires damage consistent with the event.",
+    "photos": [
+      {
+        "photo": "i05-rear.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I06": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "Rear impact declared; the rear photo shows no damage; damage evidence must be confirmed (C-01/C-03).",
+    "photos": [
+      {
+        "photo": "i06-rear.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": false,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I07": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "Photo is byte-identical to the I01 photo from another claim; C-04 history contradiction.",
+    "photos": [
+      {
+        "photo": "i07-front.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": "I01/i01-front.jpg"
+      }
+    ]
+  },
+  "I08": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "Photo is a resized, recompressed copy of the I02 photo; C-04 history contradiction.",
+    "photos": [
+      {
+        "photo": "i08-rear.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": "I02/i02-rear.png"
+      }
+    ]
+  },
+  "I09": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "Photo capture date 2026-03-02 precedes the 2026-06-10 accident; C-04 date contradiction.",
+    "photos": [
+      {
+        "photo": "i09-left.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": "2026-03-02",
+        "reuse_of": null
+      }
+    ]
+  },
+  "I10": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "The only photo cannot be opened; the submitted damage evidence must be resubmitted.",
+    "photos": [
+      {
+        "photo": "i10-front.jpg",
+        "readable": false
+      }
+    ]
+  },
+  "I11": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 2050,
+    "rationale": "One photo is corrupt but the second readable photo shows front damage.",
+    "photos": [
+      {
+        "photo": "i11-a.jpg",
+        "readable": false
+      },
+      {
+        "photo": "i11-b.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I12": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1300,
+    "rationale": "Readable photo without any analyzer output; estimate remains sufficient evidence under C-03.",
+    "photos": [
+      {
+        "photo": "i12-front.jpg",
+        "readable": true,
+        "analyzable": false,
+        "damage_visible": null,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I13": {
+    "decision": "not_covered",
+    "route": "automatic",
+    "payout": null,
+    "rationale": "Mechanical failure without collision; exclusion C-02.",
+    "photos": [
+      {
+        "photo": "i13-front.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": false,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I14": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1650,
+    "rationale": "Front damage visible; an intact rear context photo does not conflict.",
+    "photos": [
+      {
+        "photo": "i14-front.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      },
+      {
+        "photo": "i14-rear.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": false,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I15": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 950,
+    "rationale": "Generic side impact, right side photo shows a dent.",
+    "photos": [
+      {
+        "photo": "i15-right.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I16": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1400,
+    "rationale": "New front photo of a different car; must not be flagged as reuse.",
+    "photos": [
+      {
+        "photo": "i16-front.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I17": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 2450,
+    "rationale": "Rear damage in VIA region format.",
+    "photos": [
+      {
+        "photo": "i17-rear.png",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I18": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1250,
+    "rationale": "Annotation with an unknown class is rejected; photo adds no evidence; estimate sufficient.",
+    "photos": [
+      {
+        "photo": "i18-front.jpg",
+        "readable": true,
+        "analyzable": false,
+        "damage_visible": null,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I19": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "Estimate dated before the accident; C-04 document identity (existing rule).",
+    "photos": [
+      {
+        "photo": "i19-front.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I20": {
+    "decision": "undetermined",
+    "route": "fraud_review",
+    "payout": null,
+    "rationale": "Second photo is identical to the I04 photo from another claim.",
+    "photos": [
+      {
+        "photo": "i20-left.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      },
+      {
+        "photo": "i20-right.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": "I04/i04-right.jpg"
+      }
+    ]
+  },
+  "I21": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1700,
+    "rationale": "Capture date equals accident date.",
+    "photos": [
+      {
+        "photo": "i21-front.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": "2026-06-10",
+        "reuse_of": null
+      }
+    ]
+  },
+  "I22": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "Rear-end collision declared, photo shows only front damage.",
+    "photos": [
+      {
+        "photo": "i22-front.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  },
+  "I23": {
+    "decision": "covered",
+    "route": "automatic",
+    "payout": 1100,
+    "rationale": "No photos submitted; existing estimate-based decision applies.",
+    "photos": []
+  },
+  "I24": {
+    "decision": "undetermined",
+    "route": "human_review",
+    "payout": null,
+    "rationale": "Left impact declared; left photo intact, damage only on the right side.",
+    "photos": [
+      {
+        "photo": "i24-left.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": false,
+        "capture_date": null,
+        "reuse_of": null
+      },
+      {
+        "photo": "i24-right.jpg",
+        "readable": true,
+        "analyzable": true,
+        "damage_visible": true,
+        "capture_date": null,
+        "reuse_of": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "suite": "images-v7",
+  "engines": [
+    "narrative-review-v6",
+    "image-evidence-v7"
+  ],
+  "input_sha256": "7fad4978baa77b1f62693fb7d5c25b065aabe931bffd3be237df6df4c13efe3a",
+  "label_sha256": "136d586d64d4d569dccd40d7527b1f0bcc5775680ccf0f51258d4cf123de1bff",
+  "rules": {
+    "src/vericlaim/intake/images.py": "d2735e2f0df3421c37fba01a3ebbec5b9537188c68148fc5db58fa4a3a8dffad",
+    "src/vericlaim/decision/image_evidence.py": "5d03ccd85b1ee64e4a9aa833735574c2c06c16aa905a50d6110b7c6633d7509a",
+    "src/vericlaim/pipeline.py": "c9669fd2a59747fec77a539c469bb35a0c0834353ad45e99dfa9ad17378e5e1a",
+    "src/vericlaim/image_holdout.py": "4c42ade78e97319205c0b4141889da3293f6d13226e1effe10bab121b8c2769b",
+    "src/vericlaim/decision/narrative_review.py": "0dd30d939b97290607365c3308e82b13e0df637235f8c1444028514f9e3622f0",
+    "src/vericlaim/decision/checks.py": "9b5e22b8ba1bd0b46f8d3e31ca32895dab0a4ff131163d4bbabd6af8eb707433",
+    "src/vericlaim/decision/arbiter.py": "1c11d025eaa2aa4a50bb2e64308da675cb0ef359134b6aa945e96866ea0f1f40",
+    "src/vericlaim/intake/evidence.py": "dd3350ba5a173ed0df38c07e7573f779db86599c97eee15e89dfd17645574822",
+    "src/vericlaim/intake/exact_cent_estimate.py": "c1c14e97d64739883e9b858d2079027d6e3ddbbef6d5574c35c65dd3e1c09c81"
+  }
+}
