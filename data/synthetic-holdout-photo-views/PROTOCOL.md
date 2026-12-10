@@ -1,0 +1,5 @@
+# Fresh crop and camera-view holdout
+
+P01–P24 are newly authored synthetic claims submitted in order. Four establish photo histories, eight probe reuse with centered, asymmetric and one-axis crops, and twelve probe views and independent controls. Controls include an annotated quarter view, a matching view alongside a nonmatching view, a missing view, an unannotated view, and independently drawn lookalikes. Quarter views use affine-sheared synthetic drawings with annotated view names. This suite does not model perspective from a real camera or measure damage detection.
+
+Freeze v8 and v9 from commit `57eea40`. Commit the fixture recipe and reference labels before running either engine. Both predictions use the same bytes in the same order. Score decision, route and payout. Separately report review labels that became automatic and automatic labels that were escalated. Keep version changes out of this evaluation. Photo reuse labels represent referral for verification, and the reference labels are team-authored.

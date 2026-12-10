@@ -1,0 +1,15 @@
+{
+  "suite": "photo-views-v9",
+  "engines": [
+    "image-evidence-v8",
+    "image-evidence-v9"
+  ],
+  "frozen_commit": "57eea40",
+  "previous_v9_sha256": "3cfbe424293d292a0839af145c77f7e4ddbe68d6adc60d276b172325ca1fed2b",
+  "input_sha256": "7bd2db45778aa9a174add84209601c0d4b0ff595b8f49e81d2e73ab3fb68dce9",
+  "label_sha256": "3c171b8b8a4cbf39b74dc3e335cf66640b4799364f3965f371b95ddb4a63a55f",
+  "rules": {
+    "src/vericlaim/photo_holdout.py": "f6195ebddfc4d6ff25bc2584dbd9e932346d300b31195510a9cd8cd5d8035341",
+    "data/synthetic-dataset/contracts/auto-policy-synthetic.md": "b6cbb4cb10a143c7ccc60ef38c4979aba9ba069db5145b78f89c76cc9235aaed"
+  }
+}
