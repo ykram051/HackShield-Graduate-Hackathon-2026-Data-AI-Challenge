@@ -142,6 +142,8 @@ Ouvrir [Evaluation](http://127.0.0.1:8765/evaluation) pour comparer les deux exe
 
 Pour comparer les correctifs de lecture au moteur gele, generer le second lot avec `.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --parser locale-v2`, puis ouvrir **Parser comparison** dans Evaluation. Les rapports et archives restent dans des dossiers distincts.
 
+Pour ajouter les refus automatiques fondes sur une limite de garantie claire, generer le lot avec `.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --parser locale-v2 --coverage-rule clear-exclusion-v3`, puis ouvrir **Coverage comparison**. Cette vue compare le lot avec les seuls correctifs de lecture au lot avec la regle de refus.
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.

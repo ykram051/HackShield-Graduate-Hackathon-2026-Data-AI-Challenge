@@ -113,3 +113,18 @@ Open **Parser comparison** in the evaluation dashboard. The `locale-v2` candidat
 | H26 | `2380 €` | Human review | €2,030.00 |
 
 Joint agreement rose from **21/26 to 24/26** and exact extraction on readable labelled fields rose from **53/59 to 58/59**. The other 23 cases retained their full decisions and EvidenceStores. H05 and H06 still route to human review. The candidate matched serial and parallel outputs on **26/26** cases and verified **72** archived versions in each run. These are targeted repairs tested on the same cases that exposed the failures.
+
+## Clear policy decline retest
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --parser locale-v2 --coverage-rule clear-exclusion-v3
+```
+
+Open **Coverage comparison** in the evaluation dashboard. This separate report compares against the parser-only run. The frozen run stays at **21/26**, the parser-only run stays at **24/26**, and the combined candidate matched **26/26** on the same cases. These are known-case retests.
+
+| Case | Parser-only route | Clear-decline result |
+| --- | --- | --- |
+| H05 | Human review | Automatic decline. The January 31 incident falls outside the cited February 1 to November 30 policy term. |
+| H06 | Human review | Automatic decline. The cited policy lists theft coverage and does not include collision coverage. |
+
+Both declines cite C-01, the relevant dates or coverage facts, and the matching policy IDs. The candidate runs the frozen arbiter first. It intervenes only on a sole unmet collision-coverage check backed by matching, versioned claim and policy facts. It preserves review if facts are disputed, coverage data is incomplete or unrecognized, another check blocks the decision, or the case has fraud signals. The other 24 decisions and all 26 EvidenceStores stayed identical to the parser-only run. Serial and parallel matched 26/26, and the runner reopened 72 archived versions per execution.

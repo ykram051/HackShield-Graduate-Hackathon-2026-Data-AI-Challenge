@@ -21,15 +21,19 @@ class EvaluationDashboardTests(unittest.TestCase):
             root = Path(directory)
             evaluation = root / "evaluation"
             candidate = root / "candidate"
+            coverage = root / "coverage"
             parallel = run_holdout(evaluation, workers=4, verify_parity=True)
             improved = run_holdout(candidate, workers=4, verify_parity=True, parser="locale-v2")
+            full = run_holdout(coverage, workers=4, verify_parity=True, parser="locale-v2",
+                               coverage_rule="clear-exclusion-v3")
             serial = json.loads((evaluation / "serial-reference" / "holdout.json").read_bytes())
             self.assertEqual(serial["pair_id"], parallel["pair_id"])
             self.assertEqual(len(serial["cases"]), 26)
             ready = Future()
             thread = Thread(
                 target=serve_review, args=(root / "review", 0),
-                kwargs={"ready": ready.set_result, "evaluation_output": evaluation, "candidate_output": candidate}, daemon=True,
+                kwargs={"ready": ready.set_result, "evaluation_output": evaluation, "candidate_output": candidate,
+                        "coverage_output": coverage}, daemon=True,
             )
             thread.start()
             server = ready.result(timeout=5)
@@ -78,6 +82,16 @@ class EvaluationDashboardTests(unittest.TestCase):
                 self.assertEqual(
                     [row["id"] for row in improved["cases"] if row["outcome_mismatches"]], ["H05", "H06"]
                 )
+                claims = get("/evaluation?comparison=coverage&case=H05")
+                for text in ("24/26 → 26/26", "Parser-only candidate", "Clear-decline candidate",
+                             "not_covered", "falls outside the cited policy term", "variant=coverage"):
+                    self.assertIn(text, claims)
+                self.assertTrue(full["parity"]["matches"])
+                self.assertEqual(full["metrics"]["joint_agreement"], 26)
+                for old, new in zip(improved["cases"], full["cases"], strict=True):
+                    self.assertEqual(old["evidence_store"], new["evidence_store"], old["id"])
+                    if old["id"] not in {"H05", "H06"}:
+                        self.assertEqual(old["decision_record"], new["decision_record"], old["id"])
                 for frozen_row, candidate_row in zip(parallel["cases"], improved["cases"], strict=True):
                     self.assertEqual(frozen_row["id"], candidate_row["id"])
                     if frozen_row["id"] not in {"H14", "H15", "H26"}:

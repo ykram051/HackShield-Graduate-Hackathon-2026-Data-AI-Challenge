@@ -12,6 +12,7 @@ from vericlaim.intake.archive import DocumentArchive
 
 DEFAULT_EVALUATION = Path("data/raw/vericlaim-holdout-parallel")
 DEFAULT_CANDIDATE = Path("data/raw/vericlaim-holdout-parser-v2")
+DEFAULT_COVERAGE = Path("data/raw/vericlaim-holdout-coverage-v3")
 _FILTERS = {
     "all": "All cases", "outcomes": "Outcome misses", "extraction": "Extraction misses",
     "citations": "Citation gaps", "workers": "Worker faults",
@@ -48,7 +49,8 @@ def _read_pair(root):
         raise ReportUnavailable("Generate both runs with --workers 4 --verify-parity.") from exc
     if (not isinstance(parallel, dict) or not isinstance(serial, dict) or not parallel.get("pair_id")
             or parallel["pair_id"] != serial.get("pair_id") or parallel.get("lock") != serial.get("lock")
-            or parallel.get("parser") != serial.get("parser")):
+            or parallel.get("parser") != serial.get("parser")
+            or parallel.get("coverage_rule") != serial.get("coverage_rule")):
         raise ReportUnavailable("The reports are from different runs. Generate a new pair together.")
     return serial, parallel
 
@@ -238,7 +240,8 @@ def render_evaluation(root, css, *, selected="all", case_id=None):
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         f'<title>VeriClaim evaluation</title><style>{css}{_STYLE}</style><main class="dashboard">'
         '<header><p><strong>VeriClaim</strong></p><nav aria-label="VeriClaim"><a href="/">Review</a>'
-        '<a href="/lab">Decision lab</a><a href="/evaluation?comparison=parser">Parser comparison</a></nav></header>'
+        '<a href="/lab">Decision lab</a><a href="/evaluation?comparison=parser">Parser comparison</a>'
+        '<a href="/evaluation?comparison=coverage">Coverage comparison</a></nav></header>'
         '<section class="intro"><h1>Holdout evaluation</h1><p>Compare serial and parallel execution and inspect the sources behind each result.</p></section>'
     )
     try:
@@ -280,20 +283,32 @@ def render_evaluation(root, css, *, selected="all", case_id=None):
             f'<nav class="filters" aria-label="Case filters">{filters}</nav>{listing}</section>{detail}</main></html>')
 
 
-def render_parser_comparison(root, candidate_root, css, *, case_id=None, show_all=False):
+def render_candidate_comparison(root, candidate_root, css, *, comparison, case_id=None, show_all=False):
+    coverage = comparison == "coverage"
+    title = "Coverage comparison" if coverage else "Parser comparison"
+    intro = (
+        "Compare the locale-aware parser with the clear-decline candidate on the same labelled cases." if coverage else
+        "Compare the frozen parser with the locale-aware candidate on the same labelled cases."
+    )
     head = (
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-        f'<title>VeriClaim parser comparison</title><style>{css}{_STYLE}</style><main class="dashboard">'
+        f'<title>VeriClaim {_text(title)}</title><style>{css}{_STYLE}</style><main class="dashboard">'
         '<header><p><strong>VeriClaim</strong></p><nav aria-label="VeriClaim"><a href="/evaluation">Serial vs. parallel</a>'
-        '<a href="/">Review</a></nav></header><section class="intro"><h1>Parser comparison</h1>'
-        '<p>Compare the frozen parser with the locale-aware candidate on the same labelled cases.</p></section>'
+        f'<a href="/">Review</a></nav></header><section class="intro"><h1>{_text(title)}</h1>'
+        f'<p>{_text(intro)}</p></section>'
     )
     try:
         _, baseline = _read_pair(root)
         _, candidate = _read_pair(candidate_root)
-        if (baseline["lock"] != candidate["lock"] or baseline.get("parser", {}).get("name", "frozen") != "frozen"
-                or candidate.get("parser", {}).get("name") != "locale-v2"):
-            raise ReportUnavailable("The comparison requires the frozen run and locale-v2 run on the same holdout lock.")
+        expected_before = "locale-v2" if coverage else "frozen"
+        expected_rule = "clear-exclusion-v3" if coverage else "frozen"
+        if (baseline["lock"] != candidate["lock"]
+                or baseline.get("parser", {}).get("name", "frozen") != expected_before
+                or candidate.get("parser", {}).get("name") != "locale-v2"
+                or baseline.get("coverage_rule", {}).get("name", "frozen") != "frozen"
+                or candidate.get("coverage_rule", {}).get("name", "frozen") != expected_rule
+                or (coverage and baseline["parser"] != candidate["parser"])):
+            raise ReportUnavailable("Generate the two candidate reports with the same holdout lock and matching parser versions.")
     except ReportUnavailable as exc:
         return head + f'<section><h2>Comparison unavailable</h2><p>{_text(exc)}</p></section></main></html>'
     left = {row["id"]: row for row in baseline["cases"]}
@@ -314,11 +329,12 @@ def render_parser_comparison(root, candidate_root, css, *, case_id=None, show_al
         if not (changed or show_all):
             continue
         link = escape("/evaluation?" + urlencode(
-            {"comparison": "parser", "case": key, "show": "all" if show_all else "changed"}
+            {"comparison": comparison, "case": key, "show": "all" if show_all else "changed"}
         ) + "#case")
         rows.append(
             f'<tr><th scope="row"><a href="{link}">{_text(key)}</a></th>'
-            f'<td>{_value(old["observed"]["route"])}</td><td>{_value(new["observed"]["route"])}</td>'
+            f'<td>{_value(old["observed"]["decision"])} · {_value(old["observed"]["route"])}</td>'
+            f'<td>{_value(new["observed"]["decision"])} · {_value(new["observed"]["route"])}</td>'
             f'<td>{_value(new["observed"]["payout"])}</td>'
             f'<td>{"Outcome fixed" if old["outcome_mismatches"] and not new["outcome_mismatches"] else "Changed" if changed else "Unchanged"}</td></tr>'
         )
@@ -340,14 +356,17 @@ def render_parser_comparison(root, candidate_root, css, *, case_id=None, show_al
         ]
         detail = (
             f'<section id="case"><h2>{_text(case_id)}</h2><p>{_text(new["expected"]["rationale"])}</p>'
-            + _table(("Extraction", "Reference", "Frozen", "Candidate"), field_rows)
-            + f'<div class="columns">{_run_detail("parallel", old, title="Frozen parser")}'
-            f'{_run_detail("parallel", new, title="Candidate parser", variant="candidate")}</div></section>'
+            + ("" if coverage else _table(("Extraction", "Reference", "Frozen", "Candidate"), field_rows))
+            + '<div class="columns">'
+            + _run_detail("parallel", old, title="Parser-only candidate" if coverage else "Frozen parser",
+                          variant="candidate" if coverage else None)
+            + _run_detail("parallel", new, title="Clear-decline candidate" if coverage else "Candidate parser",
+                          variant="coverage" if coverage else "candidate") + "</div></section>"
         )
     return (
         head + summary + '<section><h2>Case outcomes</h2><nav class="filters" aria-label="Comparison filters">'
-        '<a href="/evaluation?comparison=parser">Changed cases</a> '
-        '<a href="/evaluation?comparison=parser&amp;show=all">All cases</a></nav>'
-        + _table(("Case", "Frozen route", "Candidate route", "Candidate payout (EUR)", "Result"), rows)
+        f'<a href="/evaluation?comparison={comparison}">Changed cases</a> '
+        f'<a href="/evaluation?comparison={comparison}&amp;show=all">All cases</a></nav>'
+        + _table(("Case", "Before", "After", "Candidate payout (EUR)", "Result"), rows)
         + f'</section>{detail}</main></html>'
     )

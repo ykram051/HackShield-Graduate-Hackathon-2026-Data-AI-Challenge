@@ -30,6 +30,7 @@ FIELDS = ("estimate_date", "estimate_amount", "estimate_currency")
 OUTCOMES = ("decision", "route", "payout", "error")
 STAGES = ("intake", "checks", "arbiter")
 PARSERS = ("frozen", "locale-v2")
+COVERAGE_RULES = ("frozen", "clear-exclusion-v3")
 PARITY_FIELDS = ("observed", "decision_record", "evidence_store", "extracted", "intake_issues", "error_detail", "fixture")
 
 
@@ -90,7 +91,7 @@ def _fixture(directory, case):
     return [name]
 
 
-def _execute(case, directory, archive, clause_text, clause_version, parser):
+def _execute(case, directory, archive, clause_text, clause_version, parser, coverage_rule):
     directory.mkdir(parents=True, exist_ok=True)
     references = _fixture(directory, case)
     claim = {
@@ -140,7 +141,12 @@ def _execute(case, directory, archive, clause_text, clause_version, parser):
         row["evidence_store"] = store
         stages[stage] = {"status": "ok", "ms": (perf_counter() - started) * 1000}
         stage, started = "arbiter", perf_counter()
-        decision = arbitrate(store)
+        if coverage_rule == "clear-exclusion-v3":
+            from vericlaim.decision.clear_policy_decline import arbitrate_with_clear_decline
+
+            decision = arbitrate_with_clear_decline(store)
+        else:
+            decision = arbitrate(store)
         row["decision_record"] = decision
         row["observed"] = {"decision": decision["decision"], "route": decision["route"],
                            "payout": decision["eligible_amount_eur"], "error": None}
@@ -239,14 +245,15 @@ def _aggregate(rows):
     }
 
 
-def _run_batch(cases, output, policy_bytes, workers, parser):
+def _run_batch(cases, output, policy_bytes, workers, parser, coverage_rule):
     archive = _BatchArchive(output / "documents")
     clause_version = archive.save(policy_bytes)
     clause_text = policy_bytes.decode("utf-8")
 
     def worker(case):
         try:
-            return _execute(case, output / "fixtures" / case["id"], archive, clause_text, clause_version, parser)
+            return _execute(case, output / "fixtures" / case["id"], archive, clause_text, clause_version,
+                            parser, coverage_rule)
         except OSError as exc:
             if isinstance(exc, BlockingIOError) or getattr(exc, "winerror", None) == 32:
                 raise RetryableWorkerError(f"worker setup: {exc}") from exc
@@ -325,16 +332,21 @@ def _write_report(path, report):
             staged.unlink(missing_ok=True)
 
 
-def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen"):
+def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", coverage_rule="frozen"):
     if type(workers) is not int or workers < 1 or (verify_parity and workers == 1):
         raise ValueError("use a positive worker count, and at least two workers for parity verification")
     if parser not in PARSERS:
         raise ValueError("unknown estimate parser")
+    if coverage_rule not in COVERAGE_RULES:
+        raise ValueError("unknown coverage rule")
     previous = output / "holdout.json"
     if previous.exists():
-        recorded_parser = json.loads(previous.read_bytes()).get("parser", {}).get("name", "frozen")
+        recorded = json.loads(previous.read_bytes())
+        recorded_parser = recorded.get("parser", {}).get("name", "frozen")
         if recorded_parser != parser:
             raise ValueError("output already contains a different parser; choose a separate output directory")
+        if recorded.get("coverage_rule", {}).get("name", "frozen") != coverage_rule:
+            raise ValueError("output already contains a different coverage rule; choose a separate output directory")
     lock = json.loads((SUITE / "lock.json").read_text(encoding="utf-8"))
     for relative, digest in lock["rules"].items():
         _verified(ROOT / relative, digest)
@@ -348,9 +360,13 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen"):
     parser_version = {"name": parser}
     if parser == "locale-v2":
         parser_version["sha256"] = _digest((ROOT / "src/vericlaim/intake/locale_estimate.py").read_bytes())
+    coverage_version = {"name": coverage_rule}
+    if coverage_rule == "clear-exclusion-v3":
+        coverage_version["sha256"] = _digest((ROOT / "src/vericlaim/decision/clear_policy_decline.py").read_bytes())
+    versions = {"parser": parser_version, "coverage_rule": coverage_version}
     if verify_parity:
-        serial, serial_run = _run_batch(cases, output / "serial-reference", policy_bytes, 1, parser)
-    rows, run = _run_batch(cases, output, policy_bytes, workers, parser)
+        serial, serial_run = _run_batch(cases, output / "serial-reference", policy_bytes, 1, parser, coverage_rule)
+    rows, run = _run_batch(cases, output, policy_bytes, workers, parser, coverage_rule)
     parity = _compare_runs(serial, rows) if verify_parity else None
     if parity is not None:
         parity["archives"] = {
@@ -364,7 +380,7 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen"):
         raise ValueError("holdout labels do not match input IDs exactly")
     for row in rows:
         _score_case(row, by_id[row["id"]])
-    report = {"lock": lock, "parser": parser_version, "pypdf_version": version("pypdf"), "execution": run,
+    report = {"lock": lock, **versions, "pypdf_version": version("pypdf"), "execution": run,
               "metrics": _aggregate(rows), "cases": rows}
     if parity is not None:
         pair_id = uuid4().hex
@@ -374,7 +390,7 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen"):
         for row in serial:
             _score_case(row, by_id[row["id"]])
         _write_report(output / "serial-reference" / "holdout.json", {
-            "lock": lock, "parser": parser_version, "pypdf_version": report["pypdf_version"], "execution": serial_run,
+            "lock": lock, **versions, "pypdf_version": report["pypdf_version"], "execution": serial_run,
             "metrics": _aggregate(serial), "cases": serial, "pair_id": pair_id,
         })
     _write_report(output / "holdout.json", report)
@@ -387,11 +403,18 @@ def main():
     parser.add_argument("--workers", type=int, default=1, help="Maximum number of independent claims in flight.")
     parser.add_argument("--verify-parity", action="store_true", help="Compare with a separate serial run.")
     parser.add_argument("--parser", choices=PARSERS, default="frozen", help="Select the frozen or candidate intake parser.")
+    parser.add_argument("--coverage-rule", choices=COVERAGE_RULES, default="frozen",
+                        help="Select the frozen arbiter or the clear-decline candidate.")
     args = parser.parse_args()
     if args.workers < 1 or (args.verify_parity and args.workers == 1):
         parser.error("use a positive worker count, and at least two workers for parity verification")
-    output = args.output or Path("data/raw") / ("vericlaim-holdout" if args.parser == "frozen" else "vericlaim-holdout-parser-v2")
-    report = run_holdout(output, workers=args.workers, verify_parity=args.verify_parity, parser=args.parser)
+    if args.coverage_rule == "clear-exclusion-v3":
+        default_directory = "vericlaim-holdout-coverage-v3" if args.parser == "locale-v2" else "vericlaim-holdout-coverage-only"
+    else:
+        default_directory = "vericlaim-holdout" if args.parser == "frozen" else "vericlaim-holdout-parser-v2"
+    output = args.output or Path("data/raw") / default_directory
+    report = run_holdout(output, workers=args.workers, verify_parity=args.verify_parity, parser=args.parser,
+                         coverage_rule=args.coverage_rule)
     print(json.dumps(report["metrics"], indent=2))
     print("Execution:", json.dumps(report["execution"]))
     if args.verify_parity:
