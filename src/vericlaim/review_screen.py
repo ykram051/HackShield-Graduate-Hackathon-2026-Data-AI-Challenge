@@ -26,6 +26,7 @@ from vericlaim.evaluation_dashboard import (
     reopen_evaluation_source,
 )
 from vericlaim.review import GRADES, OCR_FIELDS, REVIEW_CASES, ReviewSession
+from vericlaim.photo_dashboard import render_photo_retest, reopen_photo_source
 
 
 _STYLE = """
@@ -269,7 +270,9 @@ def serve_review(root, port, *, ready=None, scan_engine=None, engine="base", eva
             if url.path == "/evaluation":
                 try:
                     comparison = query.get("comparison")
-                    if comparison in comparisons:
+                    if comparison == "photos":
+                        page = render_photo_retest(_STYLE, case_id=query.get("case"), show=query.get("show", "changed"))
+                    elif comparison in comparisons:
                         before, after = comparisons[comparison]
                         page = render_candidate_comparison(before, after, _STYLE, comparison=comparison,
                                                            case_id=query.get("case"), show=query.get("show", "changed"))
@@ -280,6 +283,14 @@ def serve_review(root, port, *, ready=None, scan_engine=None, engine="base", eva
                     self.send_error(404, "Unknown evaluation case or filter")
                     return
                 self.respond(page.encode())
+                return
+            if url.path == "/evaluation/photo-source":
+                try:
+                    raw, mime = reopen_photo_source(query["engine"], query["case"], query["id"])
+                except (KeyError, OSError, ValueError, StopIteration):
+                    self.send_error(404, "Photo evidence unavailable")
+                    return
+                self.respond(raw, mime=mime)
                 return
             if url.path == "/evaluation/source":
                 try:

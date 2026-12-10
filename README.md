@@ -140,6 +140,8 @@ Le specialiste photo (`intake/images.py`) lit chaque photo jointe : format, empr
 
 Sur le jeu photo frais verrouille, v8 obtient **22/24**, sans escalade inutile, contre 15/24 pour le moteur sans photos et 17/24 pour v7. Les deux erreurs (recadrage de 1 %, dommage sur un autre axe) sont analysees dans les [resultats](data/synthetic-holdout-images-fresh/RESULTS.md). Les [projets de lettres](results/letters/) ne revelent jamais le routage fraude au client.
 
+Pour comparer v8 au candidat v9 sur ces memes 24 cas, executer `python -m vericlaim.image_retest` puis ouvrir **Photo retest** dans Evaluation. La vue affiche les deux corrections, les regressions et les images archivees. Voir le [retest photo](data/synthetic-holdout-images-fresh/RESULTS.md#crop-and-photo-view-retest).
+
 ### Rapport PDF
 
 Le [rapport de soumission](output/pdf/vericlaim-results.pdf) est regenere par `python -m vericlaim.report`, qui relance les tests, les jeux photo et l'export des resultats. Il couvre l'equipe, l'architecture, les donnees, les modeles, les modifications, le protocole, les metriques, les exemples d'erreurs, la fraude, le taux de revue, la latence, le cout, les limites et les ameliorations. Pour l'edition privee avec les noms et emails, copier `team.example.json` en `team.private.json` (ignore par git), le completer, puis executer `python -m vericlaim.report --team team.private.json`. Le fichier `output/pdf/vericlaim-report-private.pdf` reste hors du depot.

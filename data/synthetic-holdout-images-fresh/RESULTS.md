@@ -23,3 +23,19 @@ This was the first run after the lock commit: `python -m vericlaim.image_holdout
 ## Retest on the images-v7 cases
 
 `python -m vericlaim.image_holdout_v8 --suite v7-retest` gives v8 **24/24**, with no missed reviews, no unnecessary escalations, and fraud routing precision and recall of 1.00. v7 still scores 16/24, the same as its first run. These cases motivated the v8 change, so this is a retest, not a holdout.
+
+## Crop and photo-view retest
+
+Run `python -m vericlaim.image_retest`, then serve the review app and open [Photo retest](http://127.0.0.1:8765/evaluation?comparison=photos). The command writes the two runs and their archives to `data/raw/vericlaim-image-retest/`.
+
+| Measure | Frozen v8 | v9 candidate |
+| --- | ---: | ---: |
+| Decision, route and payout agreement | 22/24 | 24/24 |
+| Missed reviews | 2 | 0 |
+| Unnecessary escalations | 0 | 0 |
+| Unresolved citations | 0 | 0 |
+
+- **F09:** Comparing the submitted image with small centered crops of the earlier image detects the F07 reuse. The case moves from automatic coverage for €2,140 to fraud review with no payout. The dashboard shows both source images and the aligned distance.
+- **F10:** The declared rear impact area is absent from the known left-side view. The case moves from automatic coverage for €1,650 to human review with no payout. The request asks for a rear view or inspection, and cites the declaration and view evidence.
+
+The other 22 outcomes and their EvidenceStores are unchanged. This retest uses the same labels that identified the original failures. The v9 candidate is available in the retest runner. The live reviewer still uses its selected base or v8 engine. The crop check covers small centered crops of earlier raster photos. Accuracy on new transformations and real photos remains unmeasured.

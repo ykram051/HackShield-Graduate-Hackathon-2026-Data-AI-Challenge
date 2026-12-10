@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from vericlaim import image_holdout, image_holdout_v8
+from vericlaim import image_holdout, image_holdout_v8, image_retest
+from vericlaim.photo_dashboard import render_photo_retest, reopen_photo_source
 
 
 class ImageHoldoutTests(unittest.TestCase):
@@ -23,6 +24,48 @@ class ImageHoldoutTests(unittest.TestCase):
             for result in report["engines"].values():
                 self.assertEqual(result["summary"]["unresolved_citations"], 0)
                 self.assertEqual(result["summary"]["errors"], [])
+
+    def test_photo_retest_changes_only_the_two_missed_reviews(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = image_retest.run(root)
+            before, after = [result["engines"][engine] for engine in (image_retest.BASELINE, image_retest.CANDIDATE)]
+            self.assertEqual((before["summary"]["outcome_matches"], after["summary"]["outcome_matches"]), (22, 24))
+            self.assertEqual(after["summary"]["unresolved_citations"], 0)
+            self.assertEqual(after["summary"]["unnecessary_escalations"], [])
+            rows = {row["id"]: row for row in after["rows"]}
+            for old, new in zip(before["rows"], after["rows"], strict=True):
+                self.assertEqual(old["id"], new["id"])
+                if old["id"] not in ("F09", "F10"):
+                    self.assertEqual(old["observed"], new["observed"])
+                    self.assertEqual(old["evidence_store"], new["evidence_store"])
+                    expected = {**old["decision_record"], "engine": image_retest.CANDIDATE}
+                    self.assertEqual(expected, new["decision_record"])
+            crop, view = rows["F09"], rows["F10"]
+            self.assertEqual(crop["observed"]["route"], "fraud_review")
+            self.assertIsNone(crop["observed"]["payout"])
+            reuse, = [fact for fact in crop["image_facts"] if fact["kind"] == "image_prior_use"]
+            self.assertEqual((reuse["value"]["match"], reuse["value"]["claim_id"]), ("crop_aligned", "IMG-F07"))
+            self.assertEqual(view["observed"]["route"], "human_review")
+            self.assertIsNone(view["observed"]["payout"])
+            request, = view["decision_record"]["review_requests"]
+            self.assertIn("rear impact area", request["message"])
+            cited = {fact["attributes"]["kind"]: fact for fact in view["evidence_store"]["evidences"]
+                     if fact["evidence_id"] in request["citations"]}
+            self.assertEqual(cited["image_view"]["attributes"]["value"], "left side")
+            self.assertIn("Rear-end collision", cited["incident_description"]["attributes"]["value"])
+            page = render_photo_retest("", case_id="F09", root=root)
+            self.assertIn("2 improvements · 0 regressions", page)
+            self.assertIn("Centered-crop match to F07", page)
+            self.assertIn("F07 · f07.jpg", page)
+            self.assertIn("F09 · f09.jpg", page)
+            for case, filename in (("F07", "f07.jpg"), ("F09", "f09.jpg")):
+                fact, = [fact for fact in rows[case]["evidence_store"]["evidences"]
+                         if fact["attributes"]["kind"] == "image_file"]
+                raw, mime = reopen_photo_source(image_retest.CANDIDATE, case, fact["evidence_id"], root)
+                self.assertEqual(mime, "image/jpeg")
+                self.assertEqual(raw, (root / "fixtures" / case / filename).read_bytes())
+            self.assertIn("No cases match this filter.", render_photo_retest("", show="regressions", root=root))
 
 
 if __name__ == "__main__":
