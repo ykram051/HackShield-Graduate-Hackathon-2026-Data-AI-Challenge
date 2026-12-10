@@ -144,6 +144,8 @@ Pour comparer les correctifs de lecture au moteur gele, generer le second lot av
 
 Pour ajouter les refus automatiques fondes sur une limite de garantie claire, generer le lot avec `.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --parser locale-v2 --coverage-rule clear-exclusion-v3`, puis ouvrir **Coverage comparison**. Cette vue compare le lot avec les seuls correctifs de lecture au lot avec la regle de refus.
 
+**Fresh holdout** compare les deux versions gelees sur 24 nouveaux dossiers synthetiques. Le filtre **Regressions** isole les nouvelles erreurs. Voir les [resultats et commandes](data/synthetic-holdout-fresh/RESULTS.md).
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.

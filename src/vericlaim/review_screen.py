@@ -9,6 +9,8 @@ from vericlaim.evaluation_dashboard import (
     DEFAULT_CANDIDATE,
     DEFAULT_COVERAGE,
     DEFAULT_EVALUATION,
+    DEFAULT_FRESH_BASELINE,
+    DEFAULT_FRESH_CANDIDATE,
     render_evaluation,
     render_candidate_comparison,
     reopen_evaluation_source,
@@ -180,11 +182,17 @@ def render_review(session, case_id, token, error=""):
 
 
 def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=None, candidate_output=None,
-                 coverage_output=None):
+                 coverage_output=None, fresh_baseline_output=None, fresh_candidate_output=None):
     token = token_urlsafe(32)
     evaluation = evaluation_output if evaluation_output is not None else DEFAULT_EVALUATION
     candidate = candidate_output if candidate_output is not None else DEFAULT_CANDIDATE
     coverage = coverage_output if coverage_output is not None else DEFAULT_COVERAGE
+    fresh_baseline = fresh_baseline_output if fresh_baseline_output is not None else DEFAULT_FRESH_BASELINE
+    fresh_candidate = fresh_candidate_output if fresh_candidate_output is not None else DEFAULT_FRESH_CANDIDATE
+    comparisons = {"parser": (evaluation, candidate), "coverage": (candidate, coverage),
+                   "fresh": (fresh_baseline, fresh_candidate)}
+    variants = {"candidate": candidate, "coverage": coverage,
+                "fresh-baseline": fresh_baseline, "fresh-improved": fresh_candidate}
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
@@ -204,10 +212,10 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
             if url.path == "/evaluation":
                 try:
                     comparison = query.get("comparison")
-                    if comparison in ("parser", "coverage"):
-                        before, after = (candidate, coverage) if comparison == "coverage" else (evaluation, candidate)
+                    if comparison in comparisons:
+                        before, after = comparisons[comparison]
                         page = render_candidate_comparison(before, after, _STYLE, comparison=comparison,
-                                                           case_id=query.get("case"), show_all=query.get("show") == "all")
+                                                           case_id=query.get("case"), show=query.get("show", "changed"))
                     else:
                         page = render_evaluation(evaluation, _STYLE, selected=query.get("filter", "all"),
                                                  case_id=query.get("case"))
@@ -218,7 +226,7 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
                 return
             if url.path == "/evaluation/source":
                 try:
-                    reports = {"candidate": candidate, "coverage": coverage}.get(query.get("variant"), evaluation)
+                    reports = variants.get(query.get("variant"), evaluation)
                     raw, mime = reopen_evaluation_source(reports, query["run"], query["case"], query["id"])
                 except (KeyError, OSError, ValueError):
                     self.send_error(404, "Evaluation source unavailable")

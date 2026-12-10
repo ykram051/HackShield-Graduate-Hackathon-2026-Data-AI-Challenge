@@ -25,6 +25,7 @@ from vericlaim.orchestration import RetryableWorkerError, run_jobs
 
 ROOT = FIXTURES.parents[1]
 SUITE = ROOT / "data" / "synthetic-holdout"
+FRESH_SUITE = ROOT / "data" / "synthetic-holdout-fresh"
 CLAUSES = FIXTURES / "contracts" / "auto-policy-synthetic.md"
 FIELDS = ("estimate_date", "estimate_amount", "estimate_currency")
 OUTCOMES = ("decision", "route", "payout", "error")
@@ -332,13 +333,20 @@ def _write_report(path, report):
             staged.unlink(missing_ok=True)
 
 
-def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", coverage_rule="frozen"):
+def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", coverage_rule="frozen", suite="original"):
     if type(workers) is not int or workers < 1 or (verify_parity and workers == 1):
         raise ValueError("use a positive worker count, and at least two workers for parity verification")
     if parser not in PARSERS:
         raise ValueError("unknown estimate parser")
     if coverage_rule not in COVERAGE_RULES:
         raise ValueError("unknown coverage rule")
+    suites = {"original": SUITE, "fresh-v3": FRESH_SUITE}
+    if suite not in suites:
+        raise ValueError("unknown holdout suite")
+    suite_path = suites[suite]
+    lock = json.loads((suite_path / "lock.json").read_text(encoding="utf-8"))
+    if "variants" in lock and {"parser": parser, "coverage_rule": coverage_rule} not in lock["variants"]:
+        raise ValueError("parser and coverage rule do not match a locked variant for this suite")
     previous = output / "holdout.json"
     if previous.exists():
         recorded = json.loads(previous.read_bytes())
@@ -347,10 +355,11 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
             raise ValueError("output already contains a different parser; choose a separate output directory")
         if recorded.get("coverage_rule", {}).get("name", "frozen") != coverage_rule:
             raise ValueError("output already contains a different coverage rule; choose a separate output directory")
-    lock = json.loads((SUITE / "lock.json").read_text(encoding="utf-8"))
+        if recorded.get("lock", {}).get("input_sha256") != lock["input_sha256"]:
+            raise ValueError("output already contains a different holdout; choose a separate output directory")
     for relative, digest in lock["rules"].items():
         _verified(ROOT / relative, digest)
-    manifest = json.loads(_verified(SUITE / "inputs.json", lock["input_sha256"]))
+    manifest = json.loads(_verified(suite_path / "inputs.json", lock["input_sha256"]))
     cases = [{**manifest["defaults"], **case} for case in manifest["cases"]]
     ids = [case["id"] for case in cases]
     if len(ids) != len(set(ids)):
@@ -374,7 +383,7 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
             "parallel": _verify_archive(rows, output / "documents"),
         }
         parity["matches"] &= not any(item["errors"] for item in parity["archives"].values())
-    labels = json.loads(_verified(SUITE / "labels.json", lock["label_sha256"]))
+    labels = json.loads(_verified(suite_path / "labels.json", lock["label_sha256"]))
     by_id = {label[0]: dict(zip(labels["columns"], label, strict=True)) for label in labels["cases"]}
     if set(ids) != by_id.keys() or len(by_id) != len(labels["cases"]):
         raise ValueError("holdout labels do not match input IDs exactly")
@@ -400,6 +409,8 @@ def run_holdout(output, *, workers=1, verify_parity=False, parser="frozen", cove
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--suite", choices=("original", "fresh-v3"), default="original",
+                        help="Select one of the locked synthetic holdout sets.")
     parser.add_argument("--workers", type=int, default=1, help="Maximum number of independent claims in flight.")
     parser.add_argument("--verify-parity", action="store_true", help="Compare with a separate serial run.")
     parser.add_argument("--parser", choices=PARSERS, default="frozen", help="Select the frozen or candidate intake parser.")
@@ -408,13 +419,15 @@ def main():
     args = parser.parse_args()
     if args.workers < 1 or (args.verify_parity and args.workers == 1):
         parser.error("use a positive worker count, and at least two workers for parity verification")
-    if args.coverage_rule == "clear-exclusion-v3":
+    if args.suite == "fresh-v3":
+        default_directory = "vericlaim-fresh-baseline" if args.coverage_rule == "frozen" else "vericlaim-fresh-improved"
+    elif args.coverage_rule == "clear-exclusion-v3":
         default_directory = "vericlaim-holdout-coverage-v3" if args.parser == "locale-v2" else "vericlaim-holdout-coverage-only"
     else:
         default_directory = "vericlaim-holdout" if args.parser == "frozen" else "vericlaim-holdout-parser-v2"
     output = args.output or Path("data/raw") / default_directory
     report = run_holdout(output, workers=args.workers, verify_parity=args.verify_parity, parser=args.parser,
-                         coverage_rule=args.coverage_rule)
+                         coverage_rule=args.coverage_rule, suite=args.suite)
     print(json.dumps(report["metrics"], indent=2))
     print("Execution:", json.dumps(report["execution"]))
     if args.verify_parity:

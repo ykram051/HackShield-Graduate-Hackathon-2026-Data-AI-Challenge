@@ -5,6 +5,7 @@ from threading import Barrier, Event
 from unittest.mock import patch
 
 from vericlaim import holdout
+from vericlaim.evaluation_dashboard import render_candidate_comparison, reopen_evaluation_source
 from vericlaim.orchestration import RetryableWorkerError, run_jobs
 
 
@@ -105,3 +106,30 @@ class HoldoutTests(unittest.TestCase):
             self.assertIsNone(row["evidence_store"])
         self.assertEqual(rows["H25"]["observed"]["error"], "invalid_input")
         self.assertEqual(rows["H25"]["worker"]["attempts"], 1)
+
+    def test_fresh_locked_versions_expose_the_two_regressions(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            before, after = root / "before", root / "after"
+            frozen = holdout.run_holdout(before, suite="fresh-v3", workers=4, verify_parity=True)
+            improved = holdout.run_holdout(after, suite="fresh-v3", workers=4, verify_parity=True,
+                                          parser="locale-v2", coverage_rule="clear-exclusion-v3")
+            self.assertEqual(frozen["lock"], improved["lock"])
+            self.assertTrue(frozen["parity"]["matches"] and improved["parity"]["matches"])
+            self.assertEqual((frozen["metrics"]["joint_agreement"], improved["metrics"]["joint_agreement"]), (18, 21))
+            view = render_candidate_comparison(before, after, "", comparison="fresh", show="regressions")
+            self.assertIn("5 improvements · 2 regressions", view)
+            self.assertIn(">H104</a>", view)
+            self.assertIn(">H106</a>", view)
+            self.assertNotIn(">H103</a>", view)
+            detail = render_candidate_comparison(before, after, "", comparison="fresh", case_id="H106")
+            self.assertIn("Open the archived form", detail)
+            self.assertIn("supplied schedule may be incomplete", detail)
+            case = next(row for row in improved["cases"] if row["id"] == "H106")
+            fact = next(item for item in case["evidence_store"]["evidences"]
+                        if item["attributes"]["kind"] == "incident_description")
+            raw, mime = reopen_evaluation_source(after, "parallel", "H106", fact["evidence_id"])
+            self.assertEqual(mime, "text/plain; charset=utf-8")
+            self.assertIn(b"pending collision endorsement", raw)
+            with self.assertRaisesRegex(ValueError, "locked variant"):
+                holdout.run_holdout(root / "unlocked", suite="fresh-v3", parser="locale-v2")

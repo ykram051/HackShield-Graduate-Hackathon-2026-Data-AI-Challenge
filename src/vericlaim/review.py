@@ -215,12 +215,15 @@ def main():
     serve.add_argument("--evaluation-output", type=Path, help="Directory containing the paired holdout reports.")
     serve.add_argument("--candidate-output", type=Path, help="Directory containing the paired candidate holdout reports.")
     serve.add_argument("--coverage-output", type=Path, help="Directory containing the paired clear-decline reports.")
+    serve.add_argument("--fresh-baseline-output", type=Path, help="Directory containing paired baseline reports on the fresh holdout.")
+    serve.add_argument("--fresh-candidate-output", type=Path, help="Directory containing paired improved reports on the fresh holdout.")
     args = parser.parse_args()
     if args.command == "serve":
         from vericlaim.review_screen import serve_review
         serve_review(args.output, args.port, scan_engine=args.ocr_engine,
                      evaluation_output=args.evaluation_output, candidate_output=args.candidate_output,
-                     coverage_output=args.coverage_output)
+                     coverage_output=args.coverage_output, fresh_baseline_output=args.fresh_baseline_output,
+                     fresh_candidate_output=args.fresh_candidate_output)
         return
     case_id = f"CLM-SYN-{args.case}"
     try:
