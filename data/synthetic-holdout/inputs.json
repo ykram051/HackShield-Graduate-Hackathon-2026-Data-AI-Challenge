@@ -1,0 +1,40 @@
+{
+  "defaults": {
+    "incident_date": "2027-06-20",
+    "incident_type": "collision",
+    "description": "Front impact while leaving a marked parking space.",
+    "declared_amount": 2380,
+    "effective_from": "2027-02-01",
+    "effective_to": "2027-11-30",
+    "coverage": ["collision_damage"],
+    "deductible": 350
+  },
+  "cases": [
+    {"id":"H01","format":"digital","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-06-22","Zone: Front bumper"]},
+    {"id":"H02","format":"text","declared_amount":1260,"deductible":250,"lines":["Montant total TTC: 1260,01 EUR","Date du devis: 2027-06-21","Zone: Front bumper"]},
+    {"id":"H03","format":"digital","incident_date":"2027-02-01","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-02-01","Zone: Front bumper"]},
+    {"id":"H04","format":"digital","incident_date":"2027-11-30","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-12-01","Zone: Front bumper"]},
+    {"id":"H05","format":"digital","incident_date":"2027-01-31","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-02-03","Zone: Front bumper"]},
+    {"id":"H06","format":"digital","coverage":["theft"],"lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-06-21","Zone: Front bumper"]},
+    {"id":"H07","format":"missing","incident_type":"mechanical_failure","description":"A coolant pump failed without a collision."},
+    {"id":"H08","format":"missing","incident_type":"mechanical_failure","description":"Loss of power. No collision damage was documented."},
+    {"id":"H09","format":"missing"},
+    {"id":"H10","format":"corrupt_pdf"},
+    {"id":"H11","format":"scan","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-06-22","Zone: Front bumper"]},
+    {"id":"H12","format":"digital","lines":["Montant total TTC: 2380 CHF","Date du devis: 2027-06-21","Zone: Front bumper"]},
+    {"id":"H13","format":"digital","lines":["Montant total TTC: 2380 EUR","Montant total TTC: 3100 EUR","Date du devis: 2027-06-21","Zone: Front bumper"]},
+    {"id":"H14","format":"digital","declared_amount":2640.50,"lines":["Montant total TTC: 2 640,50 EUR","Date du devis: 2027-06-21","Zone: Front bumper"]},
+    {"id":"H15","format":"text","lines":["Montant total TTC: 2380 EUR","Date du devis: 21/06/2027","Zone: Front bumper"]},
+    {"id":"H16","format":"digital","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-06-21","Rear bumper repairs"]},
+    {"id":"H17","format":"digital","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-06-21","Zone: No rear bumper repair","Zone: Front bumper replacement"]},
+    {"id":"H18","format":"text","description":"A collision while parking. Exact impact location unspecified.","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-06-21","Paint and labour"]},
+    {"id":"H19","format":"digital","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-06-18","Zone: Front bumper"]},
+    {"id":"H20","format":"digital","finding":"earlier_incident","lines":["Montant total TTC: 8100 EUR","Date du devis: 2027-06-18","Rear bumper repairs"]},
+    {"id":"H21","format":"digital","lines":["Montant total TTC: 6700 EUR","Date du devis: 2027-06-23","Zone: Front bumper"]},
+    {"id":"H22","format":"digital","lines":["Montant total TTC: 2390 EUR","Date du devis: 2027-06-23","Zone: Front bumper"]},
+    {"id":"H23","format":"digital","declared_amount":175,"deductible":350,"lines":["Montant total TTC: 175 EUR","Date du devis: 2027-06-23","Zone: Front bumper"]},
+    {"id":"H24","format":"digital","dispute":"estimate_amount","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-06-23","Zone: Front bumper"]},
+    {"id":"H25","format":"digital","incident_date":"2027-06-31","lines":["Montant total TTC: 2380 EUR","Date du devis: 2027-07-01","Zone: Front bumper"]},
+    {"id":"H26","format":"digital","lines":["Montant total TTC: 2380 €","Date du devis: 2027-06-21","Zone: Front bumper"]}
+  ]
+}

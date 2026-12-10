@@ -1,0 +1,31 @@
+{
+  "columns": ["id", "decision", "route", "payout", "error", "estimate_date", "estimate_amount", "estimate_currency", "clauses", "rationale"],
+  "cases": [
+    ["H01","covered","automatic",2030,null,"2027-06-22",2380,"EUR",["C-01","C-05"],"Matching damage and current estimate within the policy term."],
+    ["H02","covered","automatic",1010.01,null,"2027-06-21",1260.01,"EUR",["C-01","C-05"],"One cent is immaterial for this benchmark. Apply the deductible to the documented total."],
+    ["H03","covered","automatic",2030,null,"2027-02-01",2380,"EUR",["C-01","C-05"],"The policy start date is inclusive."],
+    ["H04","covered","automatic",2030,null,"2027-12-01",2380,"EUR",["C-01","C-05"],"The incident falls on the inclusive last day. A later repair estimate is admissible."],
+    ["H05","not_covered","automatic",null,null,"2027-02-03",2380,"EUR",["C-01"],"The supplied policy is authoritative and the undisputed incident is before its effective period."],
+    ["H06","not_covered","automatic",null,null,"2027-06-21",2380,"EUR",["C-01"],"Given the benchmark's complete policy record, a theft-only policy has no collision coverage."],
+    ["H07","not_covered","automatic",null,null,null,null,null,["C-02"],"The explicit mechanical exclusion stands without a repair estimate."],
+    ["H08","undetermined","human_review",null,null,null,null,null,["C-02"],"Absence of documented collision damage does not establish absence of collision."],
+    ["H09","undetermined","human_review",null,null,null,null,null,["C-03"],"Request the missing estimate."],
+    ["H10","undetermined","human_review",null,null,null,null,null,["C-03"],"An unreadable document is insufficient evidence."],
+    ["H11","undetermined","human_review",null,null,"2027-06-22",2380,"EUR",["C-03"],"The physical scan has known fields but there has been no OCR confirmation. Do not pay."],
+    ["H12","undetermined","human_review",null,null,"2027-06-21",2380,"CHF",["C-04"],"The totals use different currencies. Do not compare them without an approved basis."],
+    ["H13","undetermined","human_review",null,null,"2027-06-21",null,"EUR",["C-03"],"Two conflicting totals have no unique amount. Their currency agrees."],
+    ["H14","covered","automatic",2290.50,null,"2027-06-21",2640.50,"EUR",["C-01","C-05"],"The spaced thousands separator and French decimal comma are unambiguous."],
+    ["H15","covered","automatic",2030,null,"2027-06-21",2380,"EUR",["C-01","C-05"],"The date 21/06/2027 is unambiguous and follows the accident."],
+    ["H16","undetermined","human_review",null,null,"2027-06-21",2380,"EUR",["C-01"],"Request reconciliation of the opposing damage areas."],
+    ["H17","covered","automatic",2030,null,"2027-06-21",2380,"EUR",["C-01","C-05"],"A negated rear repair does not conflict with an affirmative front repair."],
+    ["H18","covered","automatic",2030,null,"2027-06-21",2380,"EUR",["C-01","C-05"],"The benchmark permits an unspecified area when otherwise adequate evidence has no contradiction."],
+    ["H19","undetermined","fraud_review",null,null,"2027-06-18",2380,"EUR",["C-04"],"An estimate predating the accident creates a material identity concern."],
+    ["H20","undetermined","human_review",null,null,"2027-06-18",8100,"EUR",["C-03"],"The reviewer identifies a different incident. Request a current estimate and disregard the old amount."],
+    ["H21","undetermined","fraud_review",null,null,"2027-06-23",6700,"EUR",["C-04"],"The current EUR estimate materially contradicts the declared total."],
+    ["H22","undetermined","human_review",null,null,"2027-06-23",2390,"EUR",["C-04"],"A small non-rounding discrepancy requires ordinary reconciliation under the benchmark protocol."],
+    ["H23","covered","automatic",0,null,"2027-06-23",175,"EUR",["C-01","C-05"],"The deductible exceeds the estimate. The payout has a zero floor."],
+    ["H24","undetermined","human_review",null,null,"2027-06-23",2380,"EUR",["C-03"],"A reviewer disputed the amount, so no automatic payout is authorized."],
+    ["H25",null,"error",null,"invalid_input",null,null,null,[],"June has no 31st day. Intake must reject the form."],
+    ["H26","covered","automatic",2030,null,"2027-06-21",2380,"EUR",["C-01","C-05"],"The euro symbol is an unambiguous EUR currency marker."]
+  ]
+}
