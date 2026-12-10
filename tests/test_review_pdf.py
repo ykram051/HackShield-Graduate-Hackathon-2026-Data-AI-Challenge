@@ -97,6 +97,17 @@ class ReviewPdfTests(unittest.TestCase):
                 return response.read().decode()
 
         page = get("/")
+        self.assertIn("Decision lab", page)
+        for change, expected in (
+            ("date", ("Fraud review", "estimate date 2026-11-19 precedes", "No payout")),
+            ("amount", ("payout increased by €0.01", "rounding tolerance", "€1,550.01")),
+            ("deductible", ("payout decreased by €150.00", "policy deductible eur: 450", "€1,400.00")),
+        ):
+            with self.subTest(experiment=change):
+                lab = get(f"/lab?change={change}")
+                for text in expected:
+                    self.assertIn(text, lab)
+        self.assertEqual(len(ReviewSession(self.session.root).history(CASE_002)), 1)
         token = re.search(r'name="token" value="([^"]+)"', page)[1]
         data = (FIXTURES / "uploads" / "repair-estimate-002.pdf").read_bytes()
         boundary = "review-test-boundary"

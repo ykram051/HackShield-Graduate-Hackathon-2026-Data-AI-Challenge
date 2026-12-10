@@ -127,6 +127,8 @@ Pour essayer le parcours dans un navigateur, demarrer le serveur local puis ouvr
 
 Les historiques et notes de revue sont ecrits dans `data/raw/vericlaim-review/`. Pour un devis scanne, le gestionnaire compare les champs OCR avec la page archivee, puis les confirme ou les corrige avant de relancer la decision. Voir le [guide de revue](data/synthetic-dataset/REVIEW_REPLAY.md) pour les actions CLI, les PDF et le format des citations. Voir le [rapport d'evaluation](data/synthetic-dataset/CONTRAST_EVALUATION.md) pour les contrastes, les essais OCR et leurs commandes.
 
+Le [laboratoire de decision](http://127.0.0.1:8765/lab) permet a l'evaluateur de modifier un seul fait a la fois sur un dossier synthetique. Il peut reculer la date du devis d'un jour, ajouter un centime ou augmenter la franchise et comparer les decisions, les paiements et les preuves. Les deux versions passent par le moteur de decision. L'experience utilise un espace temporaire et conserve l'historique de revue.
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.

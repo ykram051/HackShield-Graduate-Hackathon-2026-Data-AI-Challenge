@@ -111,6 +111,7 @@ def render_review(session, case_id, token, error=""):
         f'<a href="/?case={item}"{" aria-current=page" if item == case_id else ""}>Case {item[-3:]}</a>'
         for item in REVIEW_CASES
     )
+    navigation += ' <a href="/lab">Decision lab</a>'
     cards = ""
     if len(history) > 1:
         cards += _card(case_id, len(history) - 1, history[-2], "Previous decision", token)
@@ -188,6 +189,15 @@ def serve_review(root, port, *, ready=None, scan_engine=None):
             url = urlsplit(self.path)
             query = {key: values[0] for key, values in parse_qs(url.query).items()}
             case_id = query.get("case", REVIEW_CASES[0])
+            if url.path == "/lab":
+                from vericlaim.decision_lab import render_lab
+                try:
+                    page = render_lab(query.get("change", "date"), _STYLE)
+                except ValueError:
+                    self.send_error(400, "Choose a supplied experiment")
+                    return
+                self.respond(page.encode())
+                return
             if url.path not in ("/", "/source"):
                 self.send_error(404)
                 return

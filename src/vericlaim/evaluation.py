@@ -89,19 +89,25 @@ def run_ocr(output, *, engine="paddle", ocr_lines=None):
     return report
 
 
+def contrast_baseline():
+    claim, policy = _load("claims.json")[0], _load("policies.json")[0]
+    claim["incident"]["date"] = "2026-11-20"
+    claim["attachments"] = ["estimate.pdf"]
+    return claim, policy, {"estimate_amount": 1850, "estimate_date": "2026-11-20", "estimate_currency": "EUR"}
+
+
 def run_contrasts(output, repeats):
     output.mkdir(parents=True, exist_ok=True)
     archive = DocumentArchive(output / "documents")
     raw_policy = (FIXTURES / "contracts" / "auto-policy-synthetic.md").read_bytes()
     clause_version = archive.save(raw_policy)
-    base_claim, base_policy = _load("claims.json")[0], _load("policies.json")[0]
-    base_claim["incident"]["date"] = "2026-11-20"
+    base_claim, base_policy, base_estimate = contrast_baseline()
     cases = []
     times = []
     for pair in _load("contrast-pairs.json"):
         for side in ("before", "after"):
             claim, policy = deepcopy(base_claim), deepcopy(base_policy)
-            truth = {"estimate_amount": 1850, "estimate_date": "2026-11-20", "estimate_currency": "EUR"}
+            truth = base_estimate.copy()
             filename = f'{pair["id"]}-{side}.pdf'
             claim["attachments"] = [filename]
             field = pair["field"]
