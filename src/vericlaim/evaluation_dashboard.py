@@ -11,6 +11,7 @@ from vericlaim.intake.archive import DocumentArchive
 
 
 DEFAULT_EVALUATION = Path("data/raw/vericlaim-holdout-parallel")
+DEFAULT_CANDIDATE = Path("data/raw/vericlaim-holdout-parser-v2")
 _FILTERS = {
     "all": "All cases", "outcomes": "Outcome misses", "extraction": "Extraction misses",
     "citations": "Citation gaps", "workers": "Worker faults",
@@ -46,7 +47,8 @@ def _read_pair(root):
     except (OSError, ValueError) as exc:
         raise ReportUnavailable("Generate both runs with --workers 4 --verify-parity.") from exc
     if (not isinstance(parallel, dict) or not isinstance(serial, dict) or not parallel.get("pair_id")
-            or parallel["pair_id"] != serial.get("pair_id") or parallel.get("lock") != serial.get("lock")):
+            or parallel["pair_id"] != serial.get("pair_id") or parallel.get("lock") != serial.get("lock")
+            or parallel.get("parser") != serial.get("parser")):
         raise ReportUnavailable("The reports are from different runs. Generate a new pair together.")
     return serial, parallel
 
@@ -67,8 +69,11 @@ def _case_url(case_id, selected):
     return "/evaluation?" + urlencode({"case": case_id, "filter": selected})
 
 
-def _source_url(mode, case_id, evidence):
-    href = "/evaluation/source?" + urlencode({"run": mode, "case": case_id, "id": evidence["evidence_id"]})
+def _source_url(mode, case_id, evidence, variant=None):
+    query = {"run": mode, "case": case_id, "id": evidence["evidence_id"]}
+    if variant:
+        query["variant"] = variant
+    href = "/evaluation/source?" + urlencode(query)
     page = evidence["attributes"].get("page")
     if page:
         href += f"#page={page}"
@@ -148,7 +153,7 @@ def _summary(serial, parallel):
     )
 
 
-def _run_detail(mode, row):
+def _run_detail(mode, row, *, title=None, variant=None):
     decision = row["decision_record"]
     store = row["evidence_store"]
     citations = set(decision["citations"]) if decision else set()
@@ -157,7 +162,7 @@ def _run_detail(mode, row):
         attrs = item["attributes"]
         marker = " · cited" if item["evidence_id"] in citations else ""
         reference = item.get("source_ref", "")
-        source = (f'<a href="{_source_url(mode, row["id"], item)}" target="_blank" rel="noopener">{_text(reference)}</a>'
+        source = (f'<a href="{_source_url(mode, row["id"], item, variant)}" target="_blank" rel="noopener">{_text(reference)}</a>'
                   if attrs.get("document_version") else _text(reference))
         passage = attrs.get("passage") or item["claim"]
         evidence_rows.append(
@@ -173,7 +178,7 @@ def _run_detail(mode, row):
     errors = "".join(f'<li>{_text(error["type"])} · {_text(error["message"])}</li>' for error in worker["errors"])
     observed = row["observed"]
     return (
-        f'<article><h3>{mode.capitalize()} run</h3><p><strong>{_value(observed["decision"])}</strong> · '
+        f'<article><h3>{_text(title or f"{mode.capitalize()} run")}</h3><p><strong>{_value(observed["decision"])}</strong> · '
         f'{_value(observed["route"])} · payout {_value(observed["payout"])}</p>'
         + (f'<p class="error">{_text(row["error_detail"])}</p>' if row["error_detail"] else "")
         + f'<p class="detail">Worker {_text(worker["status"])} · {worker["attempts"]} attempt(s)</p>'
@@ -233,7 +238,7 @@ def render_evaluation(root, css, *, selected="all", case_id=None):
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
         f'<title>VeriClaim evaluation</title><style>{css}{_STYLE}</style><main class="dashboard">'
         '<header><p><strong>VeriClaim</strong></p><nav aria-label="VeriClaim"><a href="/">Review</a>'
-        '<a href="/lab">Decision lab</a></nav></header>'
+        '<a href="/lab">Decision lab</a><a href="/evaluation?comparison=parser">Parser comparison</a></nav></header>'
         '<section class="intro"><h1>Holdout evaluation</h1><p>Compare serial and parallel execution and inspect the sources behind each result.</p></section>'
     )
     try:
@@ -273,3 +278,76 @@ def render_evaluation(root, css, *, selected="all", case_id=None):
     detail = _case_detail(left[case_id], right[case_id], parallel["parity"]) if case_id else ""
     return (head + _summary(serial, parallel) + f'<section><h2>Case results ({len(rows)})</h2>'
             f'<nav class="filters" aria-label="Case filters">{filters}</nav>{listing}</section>{detail}</main></html>')
+
+
+def render_parser_comparison(root, candidate_root, css, *, case_id=None, show_all=False):
+    head = (
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        f'<title>VeriClaim parser comparison</title><style>{css}{_STYLE}</style><main class="dashboard">'
+        '<header><p><strong>VeriClaim</strong></p><nav aria-label="VeriClaim"><a href="/evaluation">Serial vs. parallel</a>'
+        '<a href="/">Review</a></nav></header><section class="intro"><h1>Parser comparison</h1>'
+        '<p>Compare the frozen parser with the locale-aware candidate on the same labelled cases.</p></section>'
+    )
+    try:
+        _, baseline = _read_pair(root)
+        _, candidate = _read_pair(candidate_root)
+        if (baseline["lock"] != candidate["lock"] or baseline.get("parser", {}).get("name", "frozen") != "frozen"
+                or candidate.get("parser", {}).get("name") != "locale-v2"):
+            raise ReportUnavailable("The comparison requires the frozen run and locale-v2 run on the same holdout lock.")
+    except ReportUnavailable as exc:
+        return head + f'<section><h2>Comparison unavailable</h2><p>{_text(exc)}</p></section></main></html>'
+    left = {row["id"]: row for row in baseline["cases"]}
+    right = {row["id"]: row for row in candidate["cases"]}
+    if left.keys() != right.keys():
+        return head + '<section><h2>Comparison unavailable</h2><p>The reports contain different case IDs.</p></section></main></html>'
+    if case_id is not None and case_id not in left:
+        raise ValueError("unknown holdout case")
+
+    def extraction(report):
+        metric = report["metrics"]["extraction_readable_labelled_fields"]
+        return f'{metric["exact"]}/{metric["labelled"]}'
+
+    rows = []
+    for key, old in left.items():
+        new = right[key]
+        changed = old["observed"] != new["observed"] or old["extracted"] != new["extracted"]
+        if not (changed or show_all):
+            continue
+        link = escape("/evaluation?" + urlencode(
+            {"comparison": "parser", "case": key, "show": "all" if show_all else "changed"}
+        ) + "#case")
+        rows.append(
+            f'<tr><th scope="row"><a href="{link}">{_text(key)}</a></th>'
+            f'<td>{_value(old["observed"]["route"])}</td><td>{_value(new["observed"]["route"])}</td>'
+            f'<td>{_value(new["observed"]["payout"])}</td>'
+            f'<td>{"Outcome fixed" if old["outcome_mismatches"] and not new["outcome_mismatches"] else "Changed" if changed else "Unchanged"}</td></tr>'
+        )
+    summary = (
+        f'<section><h2>Same {len(left)} cases</h2>'
+        f'<p>Joint agreement <strong>{baseline["metrics"]["joint_agreement"]}/{len(left)} → '
+        f'{candidate["metrics"]["joint_agreement"]}/{len(left)}</strong></p>'
+        f'<p>Readable extraction <strong>{extraction(baseline)} → {extraction(candidate)}</strong></p>'
+        f'<p class="detail">Retest of known cases · Candidate serial/parallel parity '
+        f'{"verified" if candidate["parity"]["matches"] else "failed"}</p></section>'
+    )
+    detail = ""
+    if case_id:
+        old, new = left[case_id], right[case_id]
+        field_rows = [
+            f"<tr><th scope='row'>{field}</th><td>{_value(new['expected'][field])}</td>"
+            f"<td>{_value(old['extracted'].get(field))}</td><td>{_value(new['extracted'].get(field))}</td></tr>"
+            for field in ("estimate_date", "estimate_amount", "estimate_currency")
+        ]
+        detail = (
+            f'<section id="case"><h2>{_text(case_id)}</h2><p>{_text(new["expected"]["rationale"])}</p>'
+            + _table(("Extraction", "Reference", "Frozen", "Candidate"), field_rows)
+            + f'<div class="columns">{_run_detail("parallel", old, title="Frozen parser")}'
+            f'{_run_detail("parallel", new, title="Candidate parser", variant="candidate")}</div></section>'
+        )
+    return (
+        head + summary + '<section><h2>Case outcomes</h2><nav class="filters" aria-label="Comparison filters">'
+        '<a href="/evaluation?comparison=parser">Changed cases</a> '
+        '<a href="/evaluation?comparison=parser&amp;show=all">All cases</a></nav>'
+        + _table(("Case", "Frozen route", "Candidate route", "Candidate payout (EUR)", "Result"), rows)
+        + f'</section>{detail}</main></html>'
+    )

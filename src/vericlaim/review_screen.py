@@ -5,7 +5,13 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from secrets import token_urlsafe
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from vericlaim.evaluation_dashboard import DEFAULT_EVALUATION, render_evaluation, reopen_evaluation_source
+from vericlaim.evaluation_dashboard import (
+    DEFAULT_CANDIDATE,
+    DEFAULT_EVALUATION,
+    render_evaluation,
+    render_parser_comparison,
+    reopen_evaluation_source,
+)
 from vericlaim.review import GRADES, OCR_FIELDS, REVIEW_CASES, ReviewSession
 
 
@@ -172,9 +178,10 @@ def render_review(session, case_id, token, error=""):
     )
 
 
-def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=None):
+def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=None, candidate_output=None):
     token = token_urlsafe(32)
     evaluation = evaluation_output if evaluation_output is not None else DEFAULT_EVALUATION
+    candidate = candidate_output if candidate_output is not None else DEFAULT_CANDIDATE
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
@@ -193,8 +200,12 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
             case_id = query.get("case", REVIEW_CASES[0])
             if url.path == "/evaluation":
                 try:
-                    page = render_evaluation(evaluation, _STYLE, selected=query.get("filter", "all"),
-                                             case_id=query.get("case"))
+                    if query.get("comparison") == "parser":
+                        page = render_parser_comparison(evaluation, candidate, _STYLE, case_id=query.get("case"),
+                                                        show_all=query.get("show") == "all")
+                    else:
+                        page = render_evaluation(evaluation, _STYLE, selected=query.get("filter", "all"),
+                                                 case_id=query.get("case"))
                 except ValueError:
                     self.send_error(404, "Unknown evaluation case or filter")
                     return
@@ -202,7 +213,8 @@ def serve_review(root, port, *, ready=None, scan_engine=None, evaluation_output=
                 return
             if url.path == "/evaluation/source":
                 try:
-                    raw, mime = reopen_evaluation_source(evaluation, query["run"], query["case"], query["id"])
+                    reports = candidate if query.get("variant") == "candidate" else evaluation
+                    raw, mime = reopen_evaluation_source(reports, query["run"], query["case"], query["id"])
                 except (KeyError, OSError, ValueError):
                     self.send_error(404, "Evaluation source unavailable")
                     return

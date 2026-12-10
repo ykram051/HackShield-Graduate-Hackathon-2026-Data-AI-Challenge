@@ -96,3 +96,20 @@ Fault-injection regressions verify that an unexpected permanent exception fails 
 Run the paired command above, then start `python -m vericlaim.review serve` and open [Evaluation](http://127.0.0.1:8765/evaluation). The dashboard reads `holdout.json` and `serial-reference/holdout.json` from that output directory. Reports carry a shared run ID and the same rule lock. A mismatched or missing pair shows setup instructions. The serial and parallel archives remain separate so that both copies of a cited page can be opened and checked.
 
 Select **Outcome misses**, **Extraction misses**, **Citation gaps**, or **Worker faults** to narrow the case list. Case details show the reference rationale, expected and extracted fields, the exact synthetic input, both decisions, each stage's status and timing, and archived evidence links. The fixture and evidence downloads verify their recorded SHA-256. The dashboard only reads existing reports and does not evaluate, revise, or publish cases.
+
+## Locale parser retest
+
+```powershell
+.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --output data/raw/vericlaim-holdout-parallel
+.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --parser locale-v2
+```
+
+Open **Parser comparison** in the evaluation dashboard. The `locale-v2` candidate recovers missing fields from the archived source. It retains the original text, page or line, and document digest. Policy checks and arbitration use the same frozen code in both runs. The candidate remains opt-in in the holdout runner. Ambiguous numeric dates, duplicate totals, and invalid amounts continue to need review.
+
+| Case | Source field recovered | Frozen route | Candidate payout |
+| --- | --- | --- | ---: |
+| H14 | `2 640,50 EUR` | Human review | €2,290.50 |
+| H15 | `21/06/2027` | Human review | €2,030.00 |
+| H26 | `2380 €` | Human review | €2,030.00 |
+
+Joint agreement rose from **21/26 to 24/26** and exact extraction on readable labelled fields rose from **53/59 to 58/59**. The other 23 cases retained their full decisions and EvidenceStores. H05 and H06 still route to human review. The candidate matched serial and parallel outputs on **26/26** cases and verified **72** archived versions in each run. These are targeted repairs tested on the same cases that exposed the failures.

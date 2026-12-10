@@ -140,6 +140,8 @@ Pour evaluer les regles gelees sur les 26 nouveaux cas synthetiques, executer `.
 
 Ouvrir [Evaluation](http://127.0.0.1:8765/evaluation) pour comparer les deux executions, filtrer les ecarts et ouvrir les preuves de chaque dossier. Par exemple, **Outcome misses** isole les cinq ecarts, puis **H14** affiche le montant attendu et le devis d'origine. Pour consulter un autre dossier de sortie, passer `--evaluation-output` a la commande `serve`.
 
+Pour comparer les correctifs de lecture au moteur gele, generer le second lot avec `.\.venv\Scripts\python.exe -m vericlaim.holdout --workers 4 --verify-parity --parser locale-v2`, puis ouvrir **Parser comparison** dans Evaluation. Les rapports et archives restent dans des dossiers distincts.
+
 ### Parcours evaluateur depuis un etat vierge
 
 L'ecran de revue local est limite aux dossiers synthetiques 002 et 003 fournis. Pour rejouer le dossier 002 sans reutiliser de revue precedente, lancer ces commandes apres l'installation. Windows OCR requiert PowerShell Windows, `pdftoppm` et le module de langue OCR en-US. La saisie manuelle depuis la page reste possible si le moteur est indisponible.

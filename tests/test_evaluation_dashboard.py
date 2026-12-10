@@ -20,14 +20,16 @@ class EvaluationDashboardTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             evaluation = root / "evaluation"
+            candidate = root / "candidate"
             parallel = run_holdout(evaluation, workers=4, verify_parity=True)
+            improved = run_holdout(candidate, workers=4, verify_parity=True, parser="locale-v2")
             serial = json.loads((evaluation / "serial-reference" / "holdout.json").read_bytes())
             self.assertEqual(serial["pair_id"], parallel["pair_id"])
             self.assertEqual(len(serial["cases"]), 26)
             ready = Future()
             thread = Thread(
                 target=serve_review, args=(root / "review", 0),
-                kwargs={"ready": ready.set_result, "evaluation_output": evaluation}, daemon=True,
+                kwargs={"ready": ready.set_result, "evaluation_output": evaluation, "candidate_output": candidate}, daemon=True,
             )
             thread.start()
             server = ready.result(timeout=5)
@@ -63,6 +65,24 @@ class EvaluationDashboardTests(unittest.TestCase):
                 self.assertEqual(archived, [original, original])
                 self.assertEqual(sha256(original).hexdigest(),
                                  next(row["fixture"]["sha256"] for row in parallel["cases"] if row["id"] == "H16"))
+                comparison = get("/evaluation?comparison=parser&case=H14")
+                for text in ("21/26 → 24/26", "53/59 → 58/59", "Frozen parser", "Candidate parser",
+                             "2 640,50 EUR", "Outcome fixed", "2290.5"):
+                    self.assertIn(text, comparison)
+                link = unescape(next(link for link in re.findall(r'href="(/evaluation/source\?[^"]+#page=1)"', comparison)
+                                     if "variant=candidate" in link and "id=ev-estimate-amount" in link))
+                with urlopen(base + link, timeout=5) as response:
+                    self.assertEqual(response.read(), (candidate / "fixtures" / "H14" / "estimate.pdf").read_bytes())
+                self.assertTrue(improved["parity"]["matches"])
+                self.assertEqual(improved["metrics"]["joint_agreement"], 24)
+                self.assertEqual(
+                    [row["id"] for row in improved["cases"] if row["outcome_mismatches"]], ["H05", "H06"]
+                )
+                for frozen_row, candidate_row in zip(parallel["cases"], improved["cases"], strict=True):
+                    self.assertEqual(frozen_row["id"], candidate_row["id"])
+                    if frozen_row["id"] not in {"H14", "H15", "H26"}:
+                        for key in ("observed", "evidence_store", "decision_record"):
+                            self.assertEqual(frozen_row[key], candidate_row[key], (frozen_row["id"], key))
                 with self.assertRaises(HTTPError) as exc:
                     get("/evaluation/source?case=H16&run=unknown&id=missing")
                 self.assertEqual(exc.exception.code, 404)
