@@ -19,6 +19,8 @@
 
 ## Parcours de soutenance VeriClaim (6 minutes)
 
+Le [PowerPoint](output/presentation/vericlaim-jury-demo.pptx) et le [script a deux voix](DEMO_REHEARSAL.md) accompagnent le parcours. Le script detaille les commandes, les citations a ouvrir et les relais entre les deux membres.
+
 | Temps | Montrer et expliquer |
 | --- | --- |
 | 0:00-0:45 | Presenter les entrees synthetiques et le rapport public. Le formulaire, le devis et le contrat alimentent l'EvidenceStore. |
