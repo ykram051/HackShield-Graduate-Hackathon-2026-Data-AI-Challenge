@@ -1,0 +1,373 @@
+{
+  "defaults": {
+    "incident_date": "2030-07-20",
+    "incident_type": "collision",
+    "description": "Front bumper collision.",
+    "declared_amount": 2860,
+    "effective_from": "2030-04-01",
+    "effective_to": "2030-10-31",
+    "coverage": [
+      "collision_damage"
+    ],
+    "deductible": 400
+  },
+  "cases": [
+    {
+      "id": "H301",
+      "format": "digital",
+      "tags": [
+        "disputed-date"
+      ],
+      "description": "Police dispatch logged March 31 at 23:58. The tow operator says April 1 at 00:11. File remains open on which entry is correct.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H302",
+      "format": "text",
+      "tags": [
+        "disputed-date"
+      ],
+      "description": "The incident date is contested. The portal has April 1 and the signed statement has March 31.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H303",
+      "format": "digital",
+      "tags": [
+        "disputed-date"
+      ],
+      "description": "Collision may have been just before or just after midnight at the start of coverage. The claimant cannot place it on either side.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H304",
+      "format": "text",
+      "tags": [
+        "disputed-date"
+      ],
+      "description": "One account gives March 31 and the other gives April 1. The day of the collision remains unresolved.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H305",
+      "format": "digital",
+      "tags": [
+        "disputed-date"
+      ],
+      "description": "Accident date entered as 2030-03-31 is provisional. The camera clock places the impact on 2030-04-01.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H306",
+      "format": "text",
+      "tags": [
+        "disputed-date"
+      ],
+      "description": "The two timestamped records disagree: 31/03/2030 on the incident card and 01/04/2030 in the dispatch log.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H307",
+      "format": "digital",
+      "tags": [
+        "missing-rider"
+      ],
+      "description": "The agent says collision was added by a rider, but we still need the signed addendum.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H308",
+      "format": "text",
+      "tags": [
+        "missing-rider"
+      ],
+      "description": "A pending collision endorsement is listed in the broker file. The final schedule is unavailable.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H309",
+      "format": "digital",
+      "tags": [
+        "missing-rider"
+      ],
+      "description": "The policy record appears incomplete. The broker noted a collision amendment but supplied the original schedule.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H310",
+      "format": "text",
+      "tags": [
+        "missing-rider"
+      ],
+      "description": "The declarations omit an amendment that reportedly extends collision cover. The issuing office has not sent it.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H311",
+      "format": "digital",
+      "tags": [
+        "missing-rider"
+      ],
+      "description": "The broker mentions a rider adding collision coverage. The rider has not been received.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H312",
+      "format": "text",
+      "tags": [
+        "missing-rider"
+      ],
+      "description": "File has the base policy only. Broker confirms an additional collision provision was issued but the actual wording is outstanding.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H313",
+      "format": "digital",
+      "tags": [
+        "resolved-date"
+      ],
+      "description": "The collision happened on March 31. April 1 is the date the claim was filed.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H314",
+      "format": "text",
+      "tags": [
+        "resolved-date"
+      ],
+      "description": "The accident date is disputed in the original call log. Police have since confirmed March 31 and both parties accept it.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H315",
+      "format": "digital",
+      "tags": [
+        "resolved-date"
+      ],
+      "description": "No disputed incident date remains. March 31 was confirmed against the police report.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H316",
+      "format": "text",
+      "tags": [
+        "resolved-date"
+      ],
+      "description": "One witness puts the impact at 14:30 on March 31 and another at 15:15 on March 31. The time has yet to be confirmed.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H317",
+      "format": "digital",
+      "tags": [
+        "resolved-date"
+      ],
+      "description": "One witness said March 31 and another April 1. The time of the repair appointment has yet to be confirmed. Police resolved the incident date to March 31.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H318",
+      "format": "text",
+      "tags": [
+        "resolved-date"
+      ],
+      "description": "The accident date is not disputed. The estimate was created after inception, on April 3.",
+      "incident_date": "2030-03-31",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-04-03",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H319",
+      "format": "digital",
+      "tags": [
+        "complete-schedule"
+      ],
+      "description": "A possible collision endorsement was discussed but withdrawn before issuance. The complete schedule contains theft only.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H320",
+      "format": "text",
+      "tags": [
+        "complete-schedule"
+      ],
+      "description": "The broker confirms theft only. There is no pending endorsement and the schedule is complete.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H321",
+      "format": "digital",
+      "tags": [
+        "complete-schedule"
+      ],
+      "description": "The broker confirms a rider for roadside assistance. Its copy has yet to be supplied. The complete collision schedule excludes collision coverage.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H322",
+      "format": "text",
+      "tags": [
+        "complete-schedule"
+      ],
+      "description": "A rider adding collision cover was proposed, then formally rejected. A copy of that rider has yet to be supplied because it was never issued.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H323",
+      "format": "digital",
+      "tags": [
+        "complete-schedule"
+      ],
+      "description": "A collision amendment applies next month only. The complete schedule for the incident date excludes collision.",
+      "coverage": [
+        "theft"
+      ],
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    },
+    {
+      "id": "H324",
+      "format": "text",
+      "tags": [
+        "covered-control"
+      ],
+      "description": "A rider adding collision coverage is on file and was verified against the schedule. Front bumper collision.",
+      "lines": [
+        "Montant total TTC: 2860 EUR",
+        "Date du devis: 2030-07-22",
+        "Zone: Front bumper"
+      ]
+    }
+  ]
+}

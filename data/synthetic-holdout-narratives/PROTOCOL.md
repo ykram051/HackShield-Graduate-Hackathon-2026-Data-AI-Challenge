@@ -1,0 +1,3 @@
+# Narrative wording holdout
+
+H301–H324 are authored synthetic cases. The suite includes six disputed-date cases, six missing-rider cases and twelve automatic-decision controls with resolved, negated, unrelated or future details. Reference labels are set from the policy and case facts before selecting or observing any predictions. Compare the previous exact-cent candidate and the frozen updated candidate using the same inputs. Count missed human reviews and unnecessary human or fraud reviews independently. Treat author-written labels as a synthetic reference; coverage of open-ended language remains unknown.
