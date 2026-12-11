@@ -183,7 +183,7 @@ def build(output: Path, team: dict | None, scratch: Path):
     v6a, v7a = (_s(m["v7"], e) for e in ("narrative-review-v6", "image-evidence-v7"))
     v8r = _s(m["retest"], "image-evidence-v8")
     later = [_s(m["registered"], f"image-evidence-v{version}") for version in (8, 9, 10)]
-    edition = "PRIVATE EDITION" if team else "PUBLIC EDITION"
+    edition = "SUBMISSION EDITION" if team else "PUBLIC EDITION"
     story = []
 
     # ------------------------------------------------------------------ cover
