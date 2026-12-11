@@ -2,6 +2,8 @@
 
 The [brief](BRIEF.md#ce-qui-sera-demontre) requires a normal and an ambiguous or suspicious case, with evidence, a decision, a fraud score, and known limits. The [evaluator guide](EVALUATOR_GUIDE.md) assigns up to five points to the presentation and includes a common four-case test. The deck opens with 001, then uses 002 and P21 for the live walkthrough. The other supplied cases are available in the CLI output.
 
+A recorded six-minute version is in [output/presentation/vericlaim-jury-demo.mp4](output/presentation/vericlaim-jury-demo.mp4). It is captured from the local app and terminal, with presenter captions instead of voice. OCR had no proposal on the recording machine, so the 002 fields were entered by hand. The recording scripts are in `scripts/demo_video/`.
+
 Open the [six-slide PowerPoint](output/presentation/vericlaim-jury-demo.pptx) in Presenter View. Presenter A handles the architecture and P21. Presenter B drives the 002 replay and presents the evaluation. Both close. Swap the roles if useful.
 
 ## Prepare before the timer
